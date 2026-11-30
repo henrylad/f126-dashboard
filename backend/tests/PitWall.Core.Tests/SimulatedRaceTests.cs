@@ -93,8 +93,8 @@ public class SimulatedRaceTests
             foreach (var packet in sim.Tick())
                 if (state.Ingest(packet) is { } frame) frames.Add(frame);
 
-        // The session packet only comes every 15 frames; from then on every frame is reported.
-        Assert.InRange(frames.Count, 3 * RaceSimulator.TickHz - 16, 3 * RaceSimulator.TickHz - 1);
+        // The session packet only comes twice a second; from then on every frame is reported.
+        Assert.InRange(frames.Count, 3 * RaceSimulator.TickHz - RaceSimulator.TickHz / 2 - 1, 3 * RaceSimulator.TickHz - 1);
         Assert.Equal(frames.Count, frames.Select(f => f.Detail.SessionTime).Distinct().Count());
         Assert.True(frames.Zip(frames.Skip(1)).All(p => p.Second.Detail.SessionTime > p.First.Detail.SessionTime));
     }

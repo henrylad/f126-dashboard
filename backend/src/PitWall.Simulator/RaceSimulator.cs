@@ -10,7 +10,8 @@ namespace PitWall.Simulator;
 /// </summary>
 public sealed class RaceSimulator
 {
-    public const int TickHz = 30;
+    /// <summary>The rate to set the game's UDP telemetry to, and so the one simulated.</summary>
+    public const int TickHz = 60;
 
     private const double Dt = 1.0 / TickHz;
     /// <summary>Seconds after the leader's chequered flag until the final classification.</summary>
@@ -149,15 +150,25 @@ public sealed class RaceSimulator
         Send(status);
         Send(telemetry2);
         Send(MotionEx(_cars[PlayerIdx]));
-        if (_frame % 3 == 0) Send(Damage());
-        if (_frame % 15 == 0) Send(Setups());
-        if (_frame % 30 == 7) Send(TyreSets(_cars[PlayerIdx]));
-        if (_frame % 15 == 0) Send(Session());
-        if (_frame % 30 == 0) Send(Participants());
+        // Slower packets at the game's own rates.
+        if (Every(10)) Send(Damage());
+        if (Every(2)) Send(Setups());
+        if (_frame % TickHz == 7) Send(TyreSets(_cars[PlayerIdx]));
+        if (Every(2)) Send(Session());
+        if (Every(1)) Send(Participants());
         Send(History());
         Finish(order);
         return [.. _out];
     }
+
+    /// <summary>True on the ticks of a packet sent <paramref name="hz"/> times a second.</summary>
+    private bool Every(int hz) => _frame % Math.Max(1, TickHz / hz) == 0;
+
+    /// <summary>
+    /// The share to move a smoothed value towards its target this tick, given the share
+    /// per tick at 30 Hz, so the simulation behaves the same at any tick rate.
+    /// </summary>
+    private static double Smooth(double per30Hz) => 1 - Math.Pow(1 - per30Hz, 30.0 / TickHz);
 
     /// <summary>Chequered flag when the leader completes the race distance, the final classification a little later.</summary>
     private void Finish(int[] order)
@@ -215,7 +226,7 @@ public sealed class RaceSimulator
         var prev = car.Speed;
         car.Speed = prev < target ? Math.Min(target, prev + 16 * Dt) : Math.Max(target, prev - SimTrack.Braking * 1.1 * Dt);
         car.Accel = (car.Speed - prev) / Dt;
-        car.FeltAccel += (car.Accel - car.FeltAccel) * 0.15;
+        car.FeltAccel += (car.Accel - car.FeltAccel) * Smooth(0.15);
         car.Dist += car.Speed * Dt;
         // Speed trap at the fastest point of the track.
         var lapBefore = (car.Dist - car.Speed * Dt) - Math.Floor((car.Dist - car.Speed * Dt) / SimTrack.Length) * SimTrack.Length;
@@ -237,8 +248,8 @@ public sealed class RaceSimulator
         var inCorner = grip < SimTrack.VMax && _track.Speed[i] >= grip * 0.97;
         var throttleTarget = braking ? 0 : inCorner ? 0.4 + 0.5 * (grip / SimTrack.VMax) : 1;
         var brakeTarget = braking ? Math.Min(1, 0.35 + (car.Speed - targetAhead) / 8) : 0;
-        car.Throttle += (throttleTarget - car.Throttle) * 0.35;
-        car.Brake += (brakeTarget - car.Brake) * 0.5;
+        car.Throttle += (throttleTarget - car.Throttle) * Smooth(0.35);
+        car.Brake += (brakeTarget - car.Brake) * Smooth(0.5);
 
         // Energy: deploy on full throttle, harvest under braking.
         var flatOut = car.Speed > SimTrack.VMax * car.Pace * 0.97;
