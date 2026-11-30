@@ -26,16 +26,28 @@ public static class FramesCsv
         .. PerWheel("tyre_surface", "_c"), .. PerWheel("tyre_inner", "_c"), .. PerWheel("tyre_pressure", "_psi"),
         .. PerWheel("brake_temp", "_c"), .. PerWheel("suspension", "_mm"), .. PerWheel("load", "_n"), .. PerWheel("surface", ""),
         "ride_height_front_mm", "ride_height_rear_mm",
+        "brake_bias_pct", "fuel_mix", "traction_control", "abs", "pit_limiter", "flag",
+        "balance_deg", "side_slip_deg", "yaw_rate_deg_s", "wheel_angle_deg", "roll_front_deg", "roll_rear_deg", "pitch_deg",
+        .. PerWheel("wheel_speed", "_kmh"), .. PerWheel("lat_force", "_n"), .. PerWheel("long_force", "_n"), .. PerWheel("camber", "_deg"),
     ];
 
+    private static readonly string[] FuelMixes = ["lean", "standard", "rich", "max"];
+    private static readonly string[] TractionControls = ["off", "medium", "full"];
+    private static readonly string[] Flags = ["none", "green", "blue", "yellow"];
+
     /// <summary>The header line, then one line per frame of each lap, in lap order.</summary>
-    public static IEnumerable<string> Lines(IEnumerable<(Lap Lap, IReadOnlyList<FrameSample> Frames)> laps)
+    /// <param name="driverOf">For other drivers' laps: their name, written in a leading driver column and the lap label.</param>
+    public static IEnumerable<string> Lines(IEnumerable<(Lap Lap, IReadOnlyList<FrameSample> Frames)> laps, Func<Lap, string>? driverOf = null)
     {
-        yield return string.Join(',', Header);
+        yield return driverOf is null ? string.Join(',', Header) : "driver," + string.Join(',', Header);
         var line = new StringBuilder(1024);
         foreach (var (lap, frames) in laps)
         {
-            var prefix = $"L{lap.Number},{lap.Number},{Kind(lap.Kind)},";
+            var driver = driverOf?.Invoke(lap);
+            var label = driver is null ? $"L{lap.Number}" : $"{driver} L{lap.Number}";
+            var prefix = (driver is null ? "" : Quote(driver) + ",") + $"{Quote(label)},{lap.Number},{Kind(lap.Kind)},";
+            // Only your car sends extended motion; on other laps those columns stay empty rather than zero.
+            var motion = frames.Any(f => f.SlipAngle != default || f.Slip != default);
             foreach (var f in frames)
             {
                 line.Clear().Append(prefix);
@@ -48,11 +60,16 @@ public static class FramesCsv
                 Num(line, f.Ers, 0); Text(line, f.ErsMode < ErsModes.Length ? ErsModes[f.ErsMode] : f.ErsMode.ToString(CultureInfo.InvariantCulture));
                 Num(line, f.DeployedLapJ, 0); Num(line, f.HarvestedLapJ, 0); Num(line, f.IceKw, 1); Num(line, f.MgukKw, 1);
                 Text(line, f.Overtake ? "true" : "false"); Num(line, f.Aero);
-                Wheel(line, f.Slip, 2); Wheel(line, f.SlipAngle, 2);
+                Wheel(line, f.Slip, 2, motion); Wheel(line, f.SlipAngle, 2, motion);
                 Wheel(line, f.TyreSurface, 0); Wheel(line, f.TyreInner, 0); Wheel(line, f.TyrePressure, 2);
-                Wheel(line, f.BrakeTemp, 0); Wheel(line, f.Suspension, 2); Wheel(line, f.Load, 0);
+                Wheel(line, f.BrakeTemp, 0); Wheel(line, f.Suspension, 2, motion); Wheel(line, f.Load, 0, motion);
                 for (var w = 0; w < 4; w++) Text(line, Surface(f.Surface[w]));
-                Num(line, f.RideFront, 1); Num(line, f.RideRear, 1);
+                Num(line, motion ? f.RideFront : double.NaN, 1); Num(line, motion ? f.RideRear : double.NaN, 1);
+                Num(line, f.BrakeBias); Text(line, Name(FuelMixes, f.FuelMix)); Text(line, Name(TractionControls, f.TractionControl));
+                Text(line, f.Abs ? "true" : "false"); Text(line, f.PitLimiter ? "true" : "false"); Text(line, Name(Flags, f.Flag));
+                foreach (var v in new[] { f.Balance, f.SideSlip, f.YawRate, f.WheelAngle, f.RollFront, f.RollRear, f.Pitch })
+                    Num(line, motion ? v : double.NaN, 2);
+                Wheel(line, f.WheelSpeed, 1, motion); Wheel(line, f.LatForce, 0, motion); Wheel(line, f.LongForce, 0, motion); Wheel(line, f.Camber, 2, motion);
                 line.Length--; // trailing comma
                 yield return line.ToString();
             }
@@ -73,8 +90,13 @@ public static class FramesCsv
 
     private static void Text(StringBuilder b, string v) => b.Append(v).Append(',');
 
-    private static void Wheel(StringBuilder b, Wheel4 w, int digits)
+    private static void Wheel(StringBuilder b, Wheel4 w, int digits, bool known = true)
     {
-        for (var i = 0; i < 4; i++) Num(b, w[i], digits);
+        for (var i = 0; i < 4; i++) Num(b, known ? w[i] : double.NaN, digits);
     }
+
+    private static string Name(string[] names, int v) => v >= 0 && v < names.Length ? names[v] : v.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>Driver names can hold commas or quotes.</summary>
+    private static string Quote(string v) => v.IndexOfAny([',', '"', '\n']) < 0 ? v : $"\"{v.Replace("\"", "\"\"", StringComparison.Ordinal)}\"";
 }

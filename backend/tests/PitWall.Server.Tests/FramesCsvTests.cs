@@ -22,7 +22,8 @@ public class FramesCsvTests
             SessionTime = 123.4567f, D = 812.25f, T = 15_432.6f, Speed = 287.5f, Throttle = 1, Gear = 7, Rpm = 11_850,
             Pos = 3, GapMs = 850, AheadM = float.NaN, Ers = 2_500_000, ErsMode = 3, Overtake = true,
             Slip = new(14.25f, 3.5f, -1, 0), TyreSurface = new(98, 97, 101, 103), Surface = new(0, 1, 0, 7),
-            RideFront = 21.04f,
+            RideFront = 21.04f, SlipAngle = new(1, 1, 3, 3), YawRate = 24.5f, BrakeBias = 56, FuelMix = 2, Flag = 3,
+            LatForce = new(4000, 4100, 5200, 5300),
         };
 
         var lines = FramesCsv.Lines([(Lap(7), [frame, frame with { D = 813 }])]).ToList();
@@ -38,6 +39,21 @@ public class FramesCsvTests
         Assert.Equal("103", row["tyre_surface_fr_c"]);
         Assert.Equal(("rumble strip", "grass"), (row["surface_rr"], row["surface_fr"]));
         Assert.Equal("21", row["ride_height_front_mm"]);
+        Assert.Equal(("2", "24.5", "5300"), (row["balance_deg"], row["yaw_rate_deg_s"], row["lat_force_fr_n"]));
+        Assert.Equal(("56", "rich", "yellow"), (row["brake_bias_pct"], row["fuel_mix"], row["flag"]));
+    }
+
+    [Fact]
+    public void Writes_other_drivers_laps_with_their_name_and_no_extended_motion()
+    {
+        var frame = new FrameSample { D = 100, T = 1500, Speed = 250, TyreSurface = new(95, 95, 99, 99) };
+
+        var lines = FramesCsv.Lines([(Lap(5), [frame])], _ => "NORRIS").ToList();
+
+        Assert.StartsWith("driver,lap,", lines[0]);
+        var row = Row(lines[0], lines[1]);
+        Assert.Equal(("NORRIS", "NORRIS L5", "99"), (row["driver"], row["lap"], row["tyre_surface_fr_c"]));
+        Assert.Equal(("", "", ""), (row["slip_rl_pct"], row["balance_deg"], row["ride_height_front_mm"]));
     }
 
     [Fact]

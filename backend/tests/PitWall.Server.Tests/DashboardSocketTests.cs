@@ -87,7 +87,7 @@ public sealed class DashboardSocketTests(DashboardSocketTests.SimServer server) 
         Assert.Equal("text/csv", response.Content.Headers.ContentType?.MediaType);
         // No lap is finished this early in the simulated race: just the header.
         Assert.StartsWith("lap,lap_number,kind,session_time_s,", csv);
-        Assert.EndsWith("ride_height_rear_mm\n", csv);
+        Assert.EndsWith("camber_fr_deg\n", csv);
     }
 
     private static async Task<JsonDocument> ReceiveAsync(WebSocket socket, CancellationToken ct)
