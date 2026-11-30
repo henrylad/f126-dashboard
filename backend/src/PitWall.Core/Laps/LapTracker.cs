@@ -55,7 +55,9 @@ public sealed class LapTracker
 
     private readonly TrackOutline _outline = new();
     private readonly MiniSectorTimer _minis = new();
-    private readonly LapArchive _archive;
+    private LapArchive _archive;
+    /// <summary>Your laps of the session before this one, kept for its export.</summary>
+    private (string Uid, LapArchive Archive)? _previous;
     private int _deltaPlayerIdx = -1;
     /// <summary>Set once the player arrives frame by frame; snapshots then skip the player.</summary>
     private bool _playerByFrame;
@@ -111,6 +113,23 @@ public sealed class LapTracker
     /// <summary>Full-rate frames of one of your laps; null when the lap was not recorded by frame or is too old.</summary>
     public IReadOnlyList<FrameSample>? Detail(int lapId) => _archive.Detail(lapId);
 
+    /// <summary>The session before this one in which you drove laps; null when there was none.</summary>
+    public string? PreviousSessionUid => _previous?.Uid;
+
+    /// <summary>
+    /// Your laps with their full-rate frames, oldest first, of this session or of the
+    /// previous one; empty for any other session.
+    /// </summary>
+    public IReadOnlyList<(Lap Lap, IReadOnlyList<FrameSample> Frames)> FramesOf(string sessionUid)
+    {
+        var archive = sessionUid == SessionUid ? _archive : _previous is { } p && p.Uid == sessionUid ? p.Archive : null;
+        if (archive is null) return [];
+        var result = new List<(Lap, IReadOnlyList<FrameSample>)>();
+        foreach (var lap in archive.Laps)
+            if (archive.Detail(lap.Id) is { } frames) result.Add((lap, frames));
+        return result;
+    }
+
     private void Record(CarRow car, SessionInfo session, SetupInfo? setup, FrameSample? detail = null)
     {
         double trackLength = session.TrackLength > 0 ? session.TrackLength : 1;
@@ -161,12 +180,14 @@ public sealed class LapTracker
 
     private void Reset(string uid)
     {
-        SessionUid = uid;
         Generation++;
         PlayerIdx = -1;
         _playerByFrame = false;
         _outline.Clear();
         _minis.Clear();
-        _archive.Clear();
+        // A session you drove in stays available until the next such session replaces it.
+        if (_archive.Laps.Count > 0) _previous = (SessionUid, _archive);
+        _archive = new LapArchive(_minis);
+        SessionUid = uid;
     }
 }

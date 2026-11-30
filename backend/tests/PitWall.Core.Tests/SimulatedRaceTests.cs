@@ -207,6 +207,24 @@ public class SimulatedRaceTests
     }
 
     [Fact]
+    public void The_previous_sessions_frames_stay_available_after_a_new_session_starts()
+    {
+        var (_, laps) = Run(seconds: 200);
+        var ended = laps.SessionUid;
+        var count = laps.FramesOf(ended).Count;
+
+        laps.Update(new Snapshot { Session = new SessionInfo { Uid = "next", TrackLength = 5470 } });
+
+        Assert.True(count > 0);
+        Assert.Equal("next", laps.SessionUid);
+        Assert.Empty(laps.Laps);
+        Assert.Equal(ended, laps.PreviousSessionUid);
+        Assert.Equal(count, laps.FramesOf(ended).Count);
+        Assert.Empty(laps.FramesOf("next"));
+        Assert.Empty(laps.FramesOf("unknown"));
+    }
+
+    [Fact]
     public void Player_laps_keep_their_setup_and_the_speed_trap_lands_on_its_lap()
     {
         var (state, laps) = Run(seconds: 200);

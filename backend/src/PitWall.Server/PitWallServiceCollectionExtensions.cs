@@ -65,10 +65,11 @@ public static class PitWallServiceCollectionExtensions
             hub.Field(session) is { } field
                 ? Results.Json(field, ServerMessageJsonContext.Default.SessionField)
                 : Results.NotFound());
-        // Your laps at the game's full rate; can be tens of megabytes, so it streams.
-        group.MapGet("/frames.csv", async (HttpContext context, TelemetryHub hub) =>
+        // Your laps at the game's full rate (?session=<uid> for the previous session);
+        // can be tens of megabytes, so it streams.
+        group.MapGet("/frames.csv", async (HttpContext context, TelemetryHub hub, string? session) =>
         {
-            var laps = hub.Frames();
+            var laps = hub.Frames(session);
             context.Response.ContentType = "text/csv; charset=utf-8";
             await using var writer = new StreamWriter(context.Response.Body, new System.Text.UTF8Encoding(false), 64 * 1024);
             foreach (var line in FramesCsv.Lines(laps))
