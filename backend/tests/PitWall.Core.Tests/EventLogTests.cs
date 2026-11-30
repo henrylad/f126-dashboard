@@ -24,6 +24,7 @@ public class EventLogTests
         Assert.Equal((321.5, "PENA", 3), (e.T, e.Code, e.Vehicle!.Value));
         Assert.Null(e.Other);
         Assert.Equal(("Warning", "Corner cutting gained time", 5), (e.Kind, e.Reason, e.Lap!.Value));
+        Assert.True(e.TrackLimits);
         Assert.Null(e.Value);
         Assert.Equal(new CarPlace(5, 1180), e.Place);
         Assert.Equal(new CarPlace(5, 1200), e.PlayerPlace);

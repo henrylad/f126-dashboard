@@ -55,7 +55,14 @@ function fixture() {
       { carIdx: 0, driver: 'VERSTAPPEN', teamId: 478, isPlayer: true, position: 2, laps: 30, grid: 1, points: 18, pitStops: 1, resultStatus: 3, resultReason: 2,
         bestLapMs: 82_700, totalRaceTimeS: 2_507.5, penaltiesS: 0, penalties: 0, stints: [] },
     ],
-    events: [],
+    events: [
+      { t: 412.5, code: 'PENA', text: 'Warning — VERSTAPPEN: Corner cutting gained time', vehicle: 0, other: null, place: { lap: 5, lapDistance: 1180.4 },
+        playerPlace: { lap: 5, lapDistance: 1180.4 }, kind: 'Warning', reason: 'Corner cutting gained time', value: null, lap: 5, placesGained: 0, trackLimits: true },
+      { t: 430, code: 'OVTK', text: 'NORRIS passes VERSTAPPEN', vehicle: 3, other: 0, place: { lap: 5, lapDistance: 2010 },
+        playerPlace: { lap: 5, lapDistance: 2002 }, kind: null, reason: null, value: null, lap: null, placesGained: null, trackLimits: null },
+      { t: 500, code: 'SCAR', text: 'Virtual Safety Car deployed', vehicle: null, other: null, place: { lap: 6, lapDistance: 300 },
+        playerPlace: { lap: 6, lapDistance: 300 }, kind: 'Virtual Safety Car', reason: 'deployed', value: null, lap: null, placesGained: null, trackLimits: null },
+    ],
   };
   return { snap, store, field };
 }
@@ -75,7 +82,7 @@ describe('sessionExport', () => {
   });
 
   it('contains the session, laps, samples and speed traps with a README', () => {
-    expect(Object.keys(files)).toEqual(['README.txt', 'session.csv', 'laps.csv', 'samples.csv', 'speed_traps.csv', 'energy_segments.csv', 'lift_and_coast.csv', 'ers_actions.csv', 'field_laps.csv', 'tyre_stints.csv', 'classification.csv']);
+    expect(Object.keys(files)).toEqual(['README.txt', 'session.csv', 'laps.csv', 'samples.csv', 'speed_traps.csv', 'energy_segments.csv', 'lift_and_coast.csv', 'ers_actions.csv', 'field_laps.csv', 'tyre_stints.csv', 'classification.csv', 'events.csv']);
   });
 
   it('writes the session facts and the current setup', () => {
@@ -155,6 +162,13 @@ describe('sessionExport', () => {
     expect(first).toMatchObject({ position: '1', driver: 'NORRIS', positions_gained: '1', result: 'finished', race_time_s: '2501.25',
       race_time_with_penalties_s: '2506.25', stints: 'M 1-14; H 15-30' });
     expect(second).toMatchObject({ driver: 'VERSTAPPEN', is_player: 'true', positions_gained: '-1', points: '18' });
+  });
+
+  it('writes every event with where it happened', () => {
+    const [warning, overtake, vsc] = rows(files['events.csv'].replace(/"[^"]*"/g, (q) => q.replace(/,/g, ';')));
+    expect(warning).toMatchObject({ code: 'PENA', group: 'penalty', driver: 'VERSTAPPEN', lap: '5', lap_distance_m: '1180.4', kind: 'Warning', track_limits: 'true', penalty_lap: '5' });
+    expect(overtake).toMatchObject({ group: 'overtake', driver: 'NORRIS', other_driver: 'VERSTAPPEN', your_lap_distance_m: '2002', track_limits: '' });
+    expect(vsc).toMatchObject({ group: 'safety car', driver: '', kind: 'Virtual Safety Car', reason: 'deployed' });
   });
 
   it('leaves out the field files without the server\'s field data', () => {

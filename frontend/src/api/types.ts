@@ -415,6 +415,8 @@ export interface LoggedEvent {
   value: number | null;
   lap: number | null;
   placesGained: number | null;
+  /** Penalties and warnings: corner cutting or running wide. */
+  trackLimits: boolean | null;
 }
 
 export interface SessionField {

@@ -17,6 +17,7 @@ public readonly record struct CarPlace(int Lap, double LapDistance);
 /// <param name="PlayerPlace">Where the player was.</param>
 /// <param name="Value">A number that goes with the event: penalty seconds, speed-trap km/h, fastest lap s,
 /// or the session time a flashback went back to.</param>
+/// <param name="TrackLimits">For penalties and warnings: whether the infringement was corner cutting or running wide.</param>
 public sealed record LoggedEvent(
     double T,
     string Code,
@@ -29,7 +30,8 @@ public sealed record LoggedEvent(
     string? Reason = null,
     double? Value = null,
     int? Lap = null,
-    int? PlacesGained = null);
+    int? PlacesGained = null,
+    bool? TrackLimits = null);
 
 /// <summary>
 /// Every event of the session in order, with the details the live feed leaves out.
@@ -96,5 +98,6 @@ public sealed class EventLog
             Value = p.Time is > 0 and < 255 ? p.Time : null,
             Lap = p.LapNum,
             PlacesGained = p.PlacesGained,
+            TrackLimits = RaceControlNames.IsTrackLimits(p.InfringementType),
         };
 }

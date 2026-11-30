@@ -1,6 +1,6 @@
 // Everything the dashboard knows about the current session, as a ZIP of CSV files:
 // session facts, one row per lap, every sample, speed traps and tyre sets.
-import type { CarHistory, ClassificationRow, SessionField, SetupInfo, Snapshot, TyreStint } from '../api/types.ts';
+import type { CarHistory, ClassificationRow, LoggedEvent, SessionField, SetupInfo, Snapshot, TyreStint } from '../api/types.ts';
 import type { Lap, LapWheelStats } from '../laps/lapMath.ts';
 import type { LapView } from '../laps/lapView.ts';
 import { LAP_EXTRA_HEADER, SAMPLE_EXTRA_HEADER, lapExtra, sampleExtra, toCsv, type Cell } from './csv.ts';
@@ -117,6 +117,27 @@ function classificationCsv(rows: ClassificationRow[]): string {
       r.bestLapMs || null, r.totalRaceTimeS || null, r.penaltiesS, r.penalties, r.totalRaceTimeS ? r.totalRaceTimeS + r.penaltiesS : null, stints,
     ];
   }));
+}
+
+/** What kind of event a code is, so a slow lap can be explained by filtering one column. */
+const EVENT_GROUPS: Record<string, string> = {
+  SSTA: 'session', SEND: 'session', LGOT: 'session', STLG: 'session', CHQF: 'session', RCWN: 'session',
+  SCAR: 'safety car', RDFL: 'safety car', REDF: 'safety car',
+  PENA: 'penalty', DTSV: 'penalty', SGSV: 'penalty',
+  OVTK: 'overtake', COLL: 'collision', FLBK: 'flashback', RTMT: 'retirement',
+  FTLP: 'timing', SPTP: 'timing', TMPT: 'pits', DRSE: 'drs', DRSD: 'drs',
+};
+
+function eventsCsv(events: LoggedEvent[], nameOf: (idx: number) => string): string {
+  return toCsv([
+    'session_time_s', 'code', 'group', 'text', 'driver', 'other_driver', 'lap', 'lap_distance_m', 'your_lap', 'your_lap_distance_m',
+    'kind', 'reason', 'value', 'penalty_lap', 'places_gained', 'track_limits',
+  ], events.map((e) => [
+    e.t, e.code, EVENT_GROUPS[e.code] ?? 'other', e.text, e.vehicle === null ? null : nameOf(e.vehicle), e.other === null ? null : nameOf(e.other),
+    e.place?.lap, e.place?.lapDistance, e.playerPlace?.lap, e.playerPlace?.lapDistance,
+    e.kind, e.reason, e.value, e.lap, e.placesGained,
+    e.trackLimits,
+  ]));
 }
 
 interface Owned { lap: Lap; group: 'yours' | 'driver best'; driver: string; team: string; label: string }
@@ -256,6 +277,7 @@ export function sessionExport(snap: Snapshot, store: LapView, now = new Date(), 
     files.push({ name: 'tyre_stints.csv', text: stintsCsv(field.history) });
   }
   if (field?.classification.length) files.push({ name: 'classification.csv', text: classificationCsv(field.classification) });
+  if (field?.events.length) files.push({ name: 'events.csv', text: eventsCsv(field.events, driverOf) });
   if (p?.tyreSets) {
     files.push({
       name: 'tyre_sets.csv',
@@ -335,6 +357,13 @@ classification.csv
                  The final result once the session has ended: position, laps, grid and
                  places gained, points, pit stops, result and reason, best lap, race
                  time (s, without and with penalties) and the stints, e.g. "M 1-14, H 15-30".
+events.csv       Everything race control reported, in order: session time, what
+                 happened (group: safety car, penalty, overtake, collision, flashback,
+                 ...), the cars involved, where the car and you were on your laps, and
+                 the details: penalty kind and infringement (track_limits = true for
+                 corner cutting / running wide), seconds, safety car type and phase,
+                 collision severity, the time a flashback went back to (value), trap
+                 speed. Explains slow laps: SC/VSC, warnings, contact, flashbacks.
 tyre_sets.csv    Your tyre sets for the weekend (when the game sent them):
                  wear, laps left, lap time against the fitted set.
 
