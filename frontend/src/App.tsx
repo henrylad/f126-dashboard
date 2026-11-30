@@ -28,8 +28,14 @@ function savedTab(): Tab {
 }
 
 export function App() {
-  const { snap, store, connected } = useTelemetry();
-  const waiting = !snap || snap.lastPacketAgoMs === null || snap.lastPacketAgoMs > STALE_MS;
+  const { snap: live, store, connected, held } = useTelemetry();
+  const waiting = !live || live.lastPacketAgoMs === null || live.lastPacketAgoMs > STALE_MS;
+  // When the session ends the game stops sending or moves on to a new session id, and the
+  // live snapshot loses the session and your car. Keep showing what was recorded until a
+  // new session starts, so it can still be looked at and exported.
+  const current = live?.session && live.player ? live : null;
+  const snap = current ?? held;
+  const ended = !current && !!held;
   const [tab, setTab] = useState<Tab>(savedTab);
   const pick = (t: Tab) => {
     setTab(t);
@@ -38,7 +44,7 @@ export function App() {
 
   return (
     <div className="app">
-      <Header snap={snap} connected={connected} stale={waiting} />
+      <Header snap={snap ?? live} connected={connected} stale={waiting} />
       <nav className="tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'live'} className={tab === 'live' ? 'on' : ''} onClick={() => pick('live')}>Live</button>
         <button role="tab" aria-selected={tab === 'telemetry'} className={tab === 'telemetry' ? 'on' : ''} onClick={() => pick('telemetry')}>Telemetry</button>
@@ -46,10 +52,16 @@ export function App() {
           Lap analysis{store.laps.length ? <span className="count num">{store.laps.length}</span> : null}
         </button>
       </nav>
-      {snap?.wrongFormat && (
+      {live?.wrongFormat && (
         <div className="banner">
-          The game is sending <b>packet format {snap.wrongFormat}</b>. In F1 25 go to
+          The game is sending <b>packet format {live.wrongFormat}</b>. In F1 25 go to
           <b> Settings → Telemetry Settings → UDP Format</b> and choose <b>2026</b>.
+        </div>
+      )}
+      {ended && (
+        <div className="banner">
+          <b>The session has ended.</b> This is what was recorded; it stays here until the next
+          session starts. Download it with <b>Lap analysis → Export session (ZIP)</b>.
         </div>
       )}
       {!snap?.session || !snap.player ? (
@@ -94,7 +106,7 @@ function Setup({ connected }: { connected: boolean }) {
         <li>In F1 25 open <b>Settings → Telemetry Settings</b>.</li>
         <li>Set <b>UDP Telemetry</b> to <code>On</code> and <b>UDP Format</b> to <code>2026</code>.</li>
         <li>Set <b>UDP IP Address</b> to this computer’s IP and port to <code>20777</code>.</li>
-        <li>Set <b>UDP Send Rate</b> to <code>30Hz</code> or <code>60Hz</code>, then get on track.</li>
+        <li>Set <b>UDP Send Rate</b> to <code>60Hz</code>, then get on track.</li>
       </ol>
       <p>No game handy? Start the server with <code>--sim</code> for a simulated race.</p>
     </div>

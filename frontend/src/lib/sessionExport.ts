@@ -148,9 +148,11 @@ interface Owned { lap: Lap; group: 'yours' | 'driver best'; driver: string; team
  * it, so the export still works against an older server.
  */
 export async function fetchSessionExport(snap: Snapshot, store: LapView, get: typeof fetch = fetch, now = new Date()) {
+  // Asked for by session, so a session that has already ended still exports in full.
+  const q = `?session=${encodeURIComponent(store.sessionUid)}`;
   const [field, frames] = await Promise.all([
-    get('/api/session/field').then((r) => (r.ok ? (r.json() as Promise<SessionField>) : null)).catch(() => null),
-    get('/api/session/frames.csv').then((r) => (r.ok ? r.text() : null)).catch(() => null),
+    get(`/api/session/field${q}`).then((r) => (r.ok ? (r.json() as Promise<SessionField>) : null)).catch(() => null),
+    get(`/api/session/frames.csv${q}`).then((r) => (r.ok ? r.text() : null)).catch(() => null),
   ]);
   // A session change between the dashboard's laps and this request would mix two sessions.
   const sameSession = field && field.sessionUid === store.sessionUid;

@@ -199,19 +199,21 @@ describe('sessionExport', () => {
 describe('fetchSessionExport', () => {
   const reply = (body: unknown, ok = true) => Promise.resolve({ ok, json: () => Promise.resolve(body), text: () => Promise.resolve(body) } as Response);
 
-  it('fetches the field data and frames from the server', async () => {
+  it('fetches the field data and frames of the session from the server', async () => {
     const { snap, store, field } = fixture();
-    const get = ((url: string) => reply(url.endsWith('field') ? field : 'lap\nL4\n')) as typeof fetch;
+    const asked: string[] = [];
+    const get = ((url: string) => { asked.push(url); return reply(url.includes('/field') ? field : 'lap\nL4\n'); }) as typeof fetch;
     const files = unzip((await fetchSessionExport(snap, store, get)).data);
     expect(Object.keys(files)).toContain('field_laps.csv');
     expect(files['frames.csv']).toBe('lap\nL4\n');
+    expect(asked).toEqual(['/api/session/field?session=s1', '/api/session/frames.csv?session=s1']);
   });
 
   it('still exports when the server cannot help, or is on another session', async () => {
     const { snap, store, field } = fixture();
     const down = (() => Promise.reject(new Error('offline'))) as typeof fetch;
     expect(Object.keys(unzip((await fetchSessionExport(snap, store, down)).data))).toContain('laps.csv');
-    const other = ((url: string) => reply(url.endsWith('field') ? { ...field, sessionUid: 'other' } : 'lap\nL4\n')) as typeof fetch;
+    const other = ((url: string) => reply(url.includes('/field') ? { ...field, sessionUid: 'other' } : 'lap\nL4\n')) as typeof fetch;
     const files = Object.keys(unzip((await fetchSessionExport(snap, store, other)).data));
     expect(files).not.toContain('field_laps.csv');
     expect(files).not.toContain('frames.csv');
