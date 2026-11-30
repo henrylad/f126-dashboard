@@ -55,6 +55,32 @@ public sealed class LapLibraryTests : IDisposable
     }
 
     [Fact]
+    public void Laps_saved_by_older_versions_load_without_the_newer_channels()
+    {
+        using (var library = Open()) library.Save(Lap(1, 83_000), Session("a"));
+        using (var db = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={Path.Combine(_dir, "pitwall.db")};Pooling=False"))
+        {
+            db.Open();
+            using var cmd = db.CreateCommand();
+            // A lap as the first release wrote it: no steering, slip, position or gaps.
+            cmd.CommandText = """
+                UPDATE laps SET lap_json = '{"id":1,"carIdx":0,"lap":1,"kind":"timed","timeMs":83000,"sectors":[1,2,3],
+                "samples":[{"d":0,"t":0,"speed":280,"throttle":1,"brake":0,"gear":7,"ers":3000000,"mode":1}],
+                "minis":[],"stats":{"topSpeed":300}}'
+                """;
+            cmd.ExecuteNonQuery();
+        }
+
+        using var reopened = Open();
+        var sample = Assert.Single(Assert.Single(reopened.Fastest(Session("b"))).Samples);
+
+        Assert.Equal(280, sample.Speed);
+        Assert.Equal((0, 0, 0), (sample.Rpm, sample.Pos, sample.GapMs));
+        Assert.Null(sample.SlipRear);
+        Assert.Null(sample.AheadM);
+    }
+
+    [Fact]
     public void The_current_session_is_not_its_own_history()
     {
         using var library = Open();
