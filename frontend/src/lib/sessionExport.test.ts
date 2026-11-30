@@ -103,7 +103,7 @@ describe('sessionExport', () => {
   });
 
   it('contains the session, laps, samples and speed traps with a README', () => {
-    expect(Object.keys(files)).toEqual(['README.txt', 'session.csv', 'laps.csv', 'samples.csv', 'speed_traps.csv', 'energy_segments.csv', 'lift_and_coast.csv', 'ers_actions.csv', 'lap_changes.csv', 'field_laps.csv', 'tyre_stints.csv', 'pit_stops.csv', 'damage.csv', 'conditions.csv', 'field_tyre_sets.csv', 'classification.csv', 'events.csv']);
+    expect(Object.keys(files)).toEqual(['README.txt', 'session.csv', 'laps.csv', 'samples.csv', 'speed_traps.csv', 'energy_segments.csv', 'lift_and_coast.csv', 'ers_actions.csv', 'lap_changes.csv', 'field_laps.csv', 'stint_pace.csv', 'tyre_stints.csv', 'pit_stops.csv', 'damage.csv', 'conditions.csv', 'field_tyre_sets.csv', 'classification.csv', 'events.csv']);
   });
 
   it('writes the session facts and the current setup', () => {
@@ -192,6 +192,21 @@ describe('sessionExport', () => {
     expect(laps[1]).toMatchObject({ driver: 'VERSTAPPEN', team: 'Red Bull Racing', lap: '2', lap_time_ms: '82700', s3_ms: '25700', is_best: 'true', stint: '1', compound: 'medium', laps_on_set: '2' });
     expect(laps[2]).toMatchObject({ lap: '3', stint: '2', compound: 'hard', actual_compound: 'C3', laps_on_set: '1' });
     expect(laps[4]).toMatchObject({ driver: 'NORRIS', lap: '2', valid: 'false', is_best: 'false', compound: 'soft' });
+  });
+
+  it('marks clean laps and writes each stint\'s pace', () => {
+    const laps = rows(files['field_laps.csv']);
+    // Lap 1 is never race pace; your lap 2 is the in-lap and lap 3 the out-lap of your stop;
+    // NORRIS' lap 2 is invalid. Only NORRIS' lap 2 would otherwise count.
+    expect(laps.map((r) => [r.driver, r.lap, r.clean])).toEqual([
+      ['VERSTAPPEN', '1', 'false'], ['VERSTAPPEN', '2', 'false'], ['VERSTAPPEN', '3', 'false'], ['NORRIS', '1', 'false'], ['NORRIS', '2', 'false'],
+    ]);
+    // Without two of your laps with a fuel load there is no fuel estimate.
+    expect(laps[1].fuel_corrected_ms).toBe('');
+    const pace = rows(files['stint_pace.csv']);
+    expect(pace.map((r) => [r.driver, r.stint, r.compound, r.clean_laps, r.running])).toEqual([
+      ['VERSTAPPEN', '1', 'medium', '0', 'false'], ['VERSTAPPEN', '2', 'hard', '0', 'true'], ['NORRIS', '1', 'soft', '0', 'true'],
+    ]);
   });
 
   it('writes each car\'s strategy stint by stint', () => {

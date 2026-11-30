@@ -7,6 +7,7 @@ import { LAP_EXTRA_HEADER, SAMPLE_EXTRA_HEADER, lapExtra, sampleExtra, toCsv, ty
 import { code } from './format.ts';
 import { ACTUAL_TO_LABEL, SESSION_TYPES, WEATHER, team, trackName } from './meta.ts';
 import { zip, zipDeflated } from './zip.ts';
+import { fuelModel, pacedLaps, stintPace } from './pace.ts';
 
 const COMPOUNDS: Record<number, string> = { 16: 'soft', 17: 'medium', 18: 'hard', 7: 'inter', 8: 'wet' };
 const ERS_MODE = ['none', 'medium', 'hotlap', 'boost'];
@@ -69,23 +70,43 @@ function stintOf(stints: TyreStint[], lap: number): { stint: TyreStint; index: n
 }
 
 /** Every lap of every car from the game's session history, with the tyres it was driven on. */
-function fieldLapsCsv(history: CarHistory[]): string {
+function fieldLapsCsv(history: CarHistory[], fuel: ((lap: number) => number) | null): string {
   const rows: Cell[][] = [];
   for (const car of history) {
     const t = car.teamId >= 0 ? team(car.teamId).name : '';
+    const paced = new Map(pacedLaps(car, fuel).map((l) => [l.lap, l]));
     for (const l of car.laps) {
       const s = stintOf(car.stints, l.lap);
+      const pl = paced.get(l.lap);
       rows.push([
         car.driver, t, car.carIdx, car.isPlayer, l.lap, l.timeMs || null, l.s1Ms || null, l.s2Ms || null, l.s3Ms || null,
         l.valid, l.s1Valid, l.s2Valid, l.s3Valid, l.lap === car.bestLap,
         s ? s.index + 1 : null, s ? compoundName(s.stint.visualCompound) : null, s ? actualName(s.stint.actualCompound) : null,
         s ? l.lap - s.startLap + 1 : null,
+        pl?.fuelKg, pl?.correctedMs, pl?.clean ?? false,
       ]);
     }
   }
   return toCsv([
     'driver', 'team', 'car_idx', 'is_player', 'lap', 'lap_time_ms', 's1_ms', 's2_ms', 's3_ms', 'valid', 's1_valid', 's2_valid', 's3_valid',
-    'is_best', 'stint', 'compound', 'actual_compound', 'laps_on_set',
+    'is_best', 'stint', 'compound', 'actual_compound', 'laps_on_set', 'fuel_kg_est', 'fuel_corrected_ms', 'clean',
+  ], rows);
+}
+
+/** Every car's stints: pace, degradation and consistency over the clean laps. */
+function stintPaceCsv(history: CarHistory[], fuel: ((lap: number) => number) | null): string {
+  const rows: Cell[][] = [];
+  for (const car of history) {
+    const t = car.teamId >= 0 ? team(car.teamId).name : '';
+    for (const st of stintPace(car, pacedLaps(car, fuel))) {
+      rows.push([car.driver, t, car.carIdx, car.isPlayer, st.stint, compoundName(st.visualCompound), actualName(st.actualCompound),
+        st.startLap, st.endLap ?? car.laps.at(-1)?.lap ?? null, st.endLap === null, st.cleanLaps, st.meanMs, st.meanCorrectedMs,
+        st.bestCorrectedMs, st.degMsPerLap, st.r2, st.sdMs]);
+    }
+  }
+  return toCsv([
+    'driver', 'team', 'car_idx', 'is_player', 'stint', 'compound', 'actual_compound', 'start_lap', 'end_lap', 'running',
+    'clean_laps', 'mean_ms', 'mean_fuel_corrected_ms', 'best_fuel_corrected_ms', 'deg_ms_per_lap', 'deg_r2', 'lap_time_sd_ms',
   ], rows);
 }
 
@@ -369,7 +390,9 @@ function sessionFiles(
     });
   }
   if (field?.history.length) {
-    files.push({ name: 'field_laps.csv', text: fieldLapsCsv(field.history) });
+    const fuel = fuelModel(store.laps);
+    files.push({ name: 'field_laps.csv', text: fieldLapsCsv(field.history, fuel) });
+    files.push({ name: 'stint_pace.csv', text: stintPaceCsv(field.history, fuel) });
     files.push({ name: 'tyre_stints.csv', text: stintsCsv(field.history) });
   }
   if (field?.pitStops?.length) {
@@ -537,6 +560,15 @@ field_laps.csv   Every lap of every car this session as the game timed it (not j
                  their best): lap time, sectors, which were valid, whether it is the
                  car's best, and the tyre stint, compound and laps on that set. Compare
                  your race pace with theirs, lap by lap.
+                 fuel_kg_est: fuel on board at the lap's start, estimated for every car
+                 from your own fuel loads (same race distance). fuel_corrected_ms: the
+                 lap time with an empty tank, at 0.03 s per kg (a rule of thumb; the game
+                 doesn't publish its figure). clean: counts as race pace (valid, not lap
+                 1, not an in- or out-lap, within 7 % of the stint's median).
+stint_pace.csv   Every car's stints over their clean laps: mean, fuel-corrected and best
+                 lap time, tyre degradation (deg_ms_per_lap: how much slower each lap on
+                 the set got, from the fuel-corrected times; deg_r2 near 1 = steady wear)
+                 and lap_time_sd_ms (consistency). Needs 3 clean laps for a trend.
 tyre_stints.csv  Every car's strategy: one row per tyre stint with compound, first and
                  last lap and length (running = still on that set; end_lap is then the
                  last completed lap).
