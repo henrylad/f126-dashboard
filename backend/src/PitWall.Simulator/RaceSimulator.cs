@@ -249,6 +249,7 @@ public sealed class RaceSimulator
         return new CarMotionData
         {
             WorldPositionX = (float)(_track.X[i] + dx * along - fz * lane),
+            WorldPositionY = (float)SimTrack.Height(LapDistance(c)),
             WorldPositionZ = (float)(_track.Z[i] + dz * along + fx * lane),
             WorldVelocityX = (float)(fx * c.Speed),
             WorldVelocityZ = (float)(fz * c.Speed),

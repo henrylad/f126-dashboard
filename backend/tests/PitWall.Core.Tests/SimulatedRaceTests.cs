@@ -243,5 +243,6 @@ public class SimulatedRaceTests
             Assert.InRange(world, 0, (b.D - a.D) * 1.5 + 1);
         }
         Assert.True(mine.Max(s => s.X) - mine.Min(s => s.X) > 300);
+        Assert.InRange(mine.Max(s => s.Y) - mine.Min(s => s.Y), 8, 20);
     }
 }

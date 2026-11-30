@@ -43,6 +43,13 @@ internal sealed class SimTrack
     }
 
     /// <summary>Sample index for a (possibly negative) total distance.</summary>
+    /// <summary>Gentle hills: elevation in metres at a lap distance, the same every lap.</summary>
+    public static double Height(double lapDistance)
+    {
+        var a = lapDistance / Length * 2 * Math.PI;
+        return 6 * Math.Sin(a) + 2.5 * Math.Sin(3 * a + 1);
+    }
+
     public int IndexAt(double distance) => (int)((Math.Floor(distance / Step) % Count + Count) % Count);
 
     public bool InAeroZone(double lapFraction) => AeroZones.Any(z => lapFraction >= z.ZoneStart && lapFraction <= z.ZoneEnd);
