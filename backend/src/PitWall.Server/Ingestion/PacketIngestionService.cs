@@ -22,8 +22,8 @@ public sealed class PacketIngestionService(
         {
             await foreach (var packet in source.ReadPacketsAsync(stoppingToken))
             {
-                hub.Ingest(packet);
-                recorder?.Write(packet);
+                hub.Ingest(packet.Span);
+                recorder?.Write(packet.Span);
             }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
