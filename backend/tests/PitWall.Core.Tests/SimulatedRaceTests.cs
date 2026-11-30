@@ -175,6 +175,19 @@ public class SimulatedRaceTests
     }
 
     [Fact]
+    public void The_player_uses_kerbs_and_runs_wide_every_third_lap()
+    {
+        var (state, laps) = Run(seconds: 300);
+        var third = laps.Laps.Single(l => l.Number == 3);
+
+        Assert.All(laps.Laps.Where(l => l.Number is 2 or 4), l => Assert.Equal(0, l.Stats.Warnings));
+        Assert.Equal(1, third.Stats.TrackLimitWarnings);
+        Assert.True(third.Wheels!.OffTrackPct > 0);
+        Assert.All(laps.Laps.Where(l => l.Number > 1), l => Assert.True(l.Wheels!.KerbPct > 0));
+        Assert.Contains(state.EventLog, e => e.Code == "PENA" && e.TrackLimits == true && e.Lap == 3);
+    }
+
+    [Fact]
     public void Player_laps_keep_their_setup_and_the_speed_trap_lands_on_its_lap()
     {
         var (state, laps) = Run(seconds: 200);

@@ -52,10 +52,14 @@ public sealed class RaceSimulator
         public double Throttle, Brake;
         public double TrapKmh;
         public byte TrapLap = 255;
+        public int Warnings;
+        public int WideLap;
     }
 
     private readonly SimTrack _track = new();
     private double _trapD;
+    /// <summary>Where the player runs wide every third lap: just after the tightest apex.</summary>
+    private readonly double _wideD;
     private readonly Random _random;
     private readonly SimCar[] _cars;
     private readonly ulong _uid;
@@ -82,6 +86,17 @@ public sealed class RaceSimulator
             grid: -12 - i * 8) { LastPos = i + 1 })];
         // The speed trap sits where the speed profile peaks, at the end of the longest straight.
         _trapD = Array.IndexOf(_track.Speed, _track.Speed.Max()) * SimTrack.Step;
+        var tightest = Enumerable.Range(0, _track.Count).MaxBy(k => Math.Abs(_track.Curvature[k]));
+        _wideD = tightest * SimTrack.Step + 15;
+    }
+
+    /// <summary>Every third lap the player runs wide out of the tightest corner, over the kerb onto the grass.</summary>
+    private bool RunningWide(SimCar c)
+    {
+        if (!ReferenceEquals(c, _cars[PlayerIdx]) || c.Dist < SimTrack.Length) return false;
+        var lap = (int)Math.Floor(c.Dist / SimTrack.Length) + 1;
+        var d = LapDistance(c);
+        return lap % 3 == 0 && d >= _wideD && d < _wideD + 25;
     }
 
     /// <summary>Packets announcing the session start.</summary>
@@ -186,6 +201,20 @@ public sealed class RaceSimulator
             car.BrakeTemp[w] += (car.Brake * (w >= 2 ? 1400 : 1100) - (car.BrakeTemp[w] - 350) * 0.6) * Dt;
 
         UpdateLap(car, ci);
+        if (RunningWide(car))
+        {
+            var lap = (int)Math.Floor(car.Dist / SimTrack.Length) + 1;
+            if (car.WideLap != lap)
+            {
+                car.WideLap = lap;
+                car.Warnings++;
+                // Warning (5) for running wide and gaining time (27); no time penalty.
+                Event("PENA", EventDetails.From(new EventData.Penalty
+                {
+                    PenaltyType = 5, InfringementType = 27, VehicleIdx = (byte)ci, OtherVehicleIdx = 255, Time = 255, LapNum = (byte)lap,
+                }));
+            }
+        }
 
         var pos = posOf[ci];
         if (p + 1 < order.Length)
@@ -423,6 +452,8 @@ public sealed class RaceSimulator
             GridPosition = (byte)(ci + 1),
             DriverStatus = 4,
             ResultStatus = 2,
+            TotalWarnings = (byte)c.Warnings,
+            CornerCuttingWarnings = (byte)c.Warnings,
             SpeedTrapFastestSpeed = (float)c.TrapKmh,
             SpeedTrapFastestLap = c.TrapLap,
         };
@@ -457,6 +488,13 @@ public sealed class RaceSimulator
             data.TyresInnerTemperature[k] = (byte)(surface + 6);
             data.TyresPressure[k] = (float)(basePressure[k] + lat * 0.05);
         }
+        // Wheel order RL, RR, FL, FR. In tight corners the inside wheels ride the kerb;
+        // running wide puts the outside wheels on the kerb and the grass.
+        var curvature = _track.Curvature[i];
+        int[] right = [1, 3], left = [0, 2];
+        var (inside, outside) = curvature > 0 ? (right, left) : (left, right);
+        if (RunningWide(c)) foreach (var w in outside) data.SurfaceType[w] = 7;
+        else if (Math.Abs(curvature) > 0.012) foreach (var w in inside) data.SurfaceType[w] = 1;
         return data;
     }
 
