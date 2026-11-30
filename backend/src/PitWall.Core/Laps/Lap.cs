@@ -110,6 +110,8 @@ public sealed record Lap
     public LapWheelStats? Wheels { get; init; }
     /// <summary>Energy deployed, harvested and coasted per mini sector; your laps recorded by frame only.</summary>
     public IReadOnlyList<EnergySegment>? Energy { get; init; }
+    /// <summary>Every lift-and-coast stretch; your laps recorded by frame only.</summary>
+    public IReadOnlyList<CoastZone>? Coasts { get; init; }
 }
 
 /// <summary>Where a lap from an earlier session came from.</summary>

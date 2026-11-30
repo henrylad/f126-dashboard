@@ -40,6 +40,10 @@ public sealed record EnergySegment(
     int Index, double FromM, double ToM, double TimeMs, double DeployedJ, double HarvestedJ,
     double BoostPct, double OvertakePct, double CoastM, double CoastHarvestJ);
 
+/// <summary>One stretch of lift and coast: off the throttle, not yet braking.</summary>
+/// <param name="IntoBraking">The coasting ended on the brakes (lift before a braking point), not back on the throttle.</param>
+public sealed record CoastZone(double FromM, double ToM, double Ms, double EntryKmh, double ExitKmh, double HarvestedJ, bool IntoBraking);
+
 /// <summary>Summaries that need your full-rate frames.</summary>
 public static class LapDetail
 {
@@ -161,6 +165,32 @@ public static class LapDetail
         return [.. Enumerable.Range(0, segments).Select(k => new EnergySegment(
             k + 1, Round(k * size, 1), Round((k + 1) * size, 1), Math.Round(time[k]), Math.Round(deployed[k]), Math.Round(harvested[k]),
             Pct(boost[k], k), Pct(overtake[k], k), Round(coast[k], 1), Math.Round(coastHarvest[k])))];
+    }
+
+    /// <summary>Shorter coasting is just the gap between pedals.</summary>
+    public const double CoastMinM = 10;
+
+    /// <summary>Every lift-and-coast stretch of at least <see cref="CoastMinM"/>, in lap order.</summary>
+    public static IReadOnlyList<CoastZone> Coasts(IReadOnlyList<FrameSample> frames)
+    {
+        var zones = new List<CoastZone>();
+        var start = -1;
+        for (var i = 0; i <= frames.Count; i++)
+        {
+            var coasting = i < frames.Count && IsCoasting(frames[i]);
+            if (coasting && start < 0) start = i;
+            if (coasting || start < 0) continue;
+
+            FrameSample a = frames[start], b = frames[i - 1];
+            if (b.D - a.D >= CoastMinM)
+            {
+                var into = i < frames.Count && frames[i].Brake >= CoastPedal;
+                zones.Add(new CoastZone(Round(a.D, 1), Round(b.D, 1), Math.Round(b.T - a.T), Math.Round(a.Speed), Math.Round(b.Speed),
+                    Math.Round(Math.Max(0, b.HarvestedLapJ - a.HarvestedLapJ)), into));
+            }
+            start = -1;
+        }
+        return zones;
     }
 
     private static double Round(double value, int digits) => Math.Round(value, digits, MidpointRounding.AwayFromZero);

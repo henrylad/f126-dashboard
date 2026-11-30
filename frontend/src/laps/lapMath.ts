@@ -94,6 +94,20 @@ export interface Lap {
   wheels?: LapWheelStats | null;
   /** Energy per mini sector from the game's counters; only your laps recorded by frame. */
   energy?: EnergySegment[] | null;
+  /** Every lift-and-coast stretch; only your laps recorded by frame. */
+  coasts?: CoastZone[] | null;
+}
+
+/** Off the throttle and not yet braking. */
+export interface CoastZone {
+  fromM: number;
+  toM: number;
+  ms: number;
+  entryKmh: number;
+  exitKmh: number;
+  harvestedJ: number;
+  /** Ended on the brakes rather than back on the throttle. */
+  intoBraking: boolean;
 }
 
 export interface EnergySegment {

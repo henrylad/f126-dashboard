@@ -79,4 +79,25 @@ public class LapDetailTests
 
         Assert.Equal(0, LapDetail.Energy(frames, 1000)!.Sum(s => s.DeployedJ));
     }
+
+    [Fact]
+    public void Finds_lift_and_coast_before_braking_and_ignores_short_gaps()
+    {
+        var frames = Frames((d, f) => f with
+        {
+            // Lift at 300 m, brake from 360 m; a 5 m gap between pedals at 700 m.
+            Throttle = d is > 300 and < 400 || d == 700 ? 0 : 1,
+            Brake = d is >= 360 and < 400 ? 0.9f : 0,
+            Speed = d is > 300 and < 360 ? 300 - (d - 300) / 10 : 300,
+            HarvestedLapJ = d > 300 ? (d - 300) * 1000 : 0,
+        });
+
+        var zone = Assert.Single(LapDetail.Coasts(frames));
+
+        Assert.Equal((310, 350), (zone.FromM, zone.ToM));
+        Assert.Equal((299, 295), (zone.EntryKmh, zone.ExitKmh));
+        Assert.Equal(800, zone.Ms);
+        Assert.Equal(40_000, zone.HarvestedJ);
+        Assert.True(zone.IntoBraking);
+    }
 }
