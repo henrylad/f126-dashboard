@@ -86,17 +86,17 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     public GameFrame? Ingest(ReadOnlySpan<byte> data)
     {
         if (data.Length < PacketCodec.HeaderSize) return null;
-        var result = PacketCodec.Decode(data);
+        // Each packet is read straight into the field that keeps it: hundreds arrive a second.
+        var status = PacketCodec.Peek(data, out var header);
 
         var now = NowMs();
         _lastPacketAt = now;
         _packetTimes.Enqueue(now);
 
-        if (result.Status == DecodeStatus.WrongFormat) _wrongFormat = result.Header.PacketFormat;
-        if (result.Packet is not { } packet) return null;
+        if (status == DecodeStatus.WrongFormat) _wrongFormat = header.PacketFormat;
+        if (status != DecodeStatus.Ok) return null;
 
         _wrongFormat = null;
-        var header = result.Header;
         if (header.SessionUid != _sessionUid) Reset(header.SessionUid);
         // The overall frame identifier never goes back, not even after a flashback.
         GameFrame? completed = null;
@@ -104,40 +104,52 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         if (_frame is null || header.OverallFrameIdentifier > _frame) _frame = header.OverallFrameIdentifier;
         _header = header;
 
-        switch (packet)
+        switch (header.PacketId)
         {
-            case SessionPacket p:
-                _session = p;
-                _conditions.Add(header.SessionTime, p, PlaceOf(header.PlayerCarIndex));
+            case PacketId.Session:
+                _session = PacketCodec.Read<SessionPacket>(data);
+                _conditions.Add(header.SessionTime, In(in _session), PlaceOf(header.PlayerCarIndex));
                 break;
-            case ParticipantsPacket p: _participants = p; break;
-            case MotionPacket p: _motion = p; break;
-            case LapDataPacket p:
-                _lap = p;
-                _pitStops.Add(header.SessionTime, p, TyresOf);
+            case PacketId.Participants: _participants = PacketCodec.Read<ParticipantsPacket>(data); break;
+            case PacketId.Motion: _motion = PacketCodec.Read<MotionPacket>(data); break;
+            case PacketId.LapData:
+                _lap = PacketCodec.Read<LapDataPacket>(data);
+                _pitStops.Add(header.SessionTime, In(in _lap), TyresOf);
                 break;
-            case CarTelemetryPacket p: _telemetry = p; break;
-            case CarStatusPacket p: _status = p; break;
-            case CarDamagePacket p:
-                _damage = p;
-                _damageLog.Add(header.SessionTime, p, PlaceOf);
+            case PacketId.CarTelemetry: _telemetry = PacketCodec.Read<CarTelemetryPacket>(data); break;
+            case PacketId.CarStatus: _status = PacketCodec.Read<CarStatusPacket>(data); break;
+            case PacketId.CarDamage:
+                _damage = PacketCodec.Read<CarDamagePacket>(data);
+                _damageLog.Add(header.SessionTime, In(in _damage), PlaceOf);
                 break;
-            case CarTelemetry2Packet p: _telemetry2 = p; break;
-            case MotionExPacket p: _motionEx = p; break;
-            case CarSetupsPacket p: _setups = p; break;
-            case TyreSetsPacket p:
+            case PacketId.CarTelemetry2: _telemetry2 = PacketCodec.Read<CarTelemetry2Packet>(data); break;
+            case PacketId.ExtendedMotion: _motionEx = PacketCodec.Read<MotionExPacket>(data); break;
+            case PacketId.CarSetups: _setups = PacketCodec.Read<CarSetupsPacket>(data); break;
+            case PacketId.TyreSets:
+            {
+                var p = PacketCodec.Read<TyreSetsPacket>(data);
                 if (p.CarIdx < PacketFormat.MaxCars) _fieldTyreSets[p.CarIdx] = p;
                 if (p.CarIdx == header.PlayerCarIndex) _tyreSets = p;
                 break;
-            case SessionHistoryPacket p: OnSessionHistory(p); break;
-            case FinalClassificationPacket p: _classification = p; break;
-            case EventPacket p:
+            }
+            case PacketId.SessionHistory: OnSessionHistory(PacketCodec.Read<SessionHistoryPacket>(data)); break;
+            case PacketId.FinalClassification: _classification = PacketCodec.Read<FinalClassificationPacket>(data); break;
+            case PacketId.Event:
+            {
+                var p = PacketCodec.Read<EventPacket>(data);
                 _feed.Add(header.SessionTime, p, DriverName);
                 _log.Add(header.SessionTime, p, header.PlayerCarIndex, DriverName, PlaceOf);
                 break;
+            }
         }
         return completed;
     }
+
+    /// <summary>
+    /// A kept packet by reference, so reading one car out of it doesn't copy the whole
+    /// packet (a kilobyte or more); all zeros when the packet hasn't arrived.
+    /// </summary>
+    private static ref readonly T In<T>(ref readonly T? packet) where T : struct => ref Nullable.GetValueRefOrDefaultRef(in packet);
 
     public Snapshot Snapshot()
     {

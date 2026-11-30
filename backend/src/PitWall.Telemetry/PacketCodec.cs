@@ -34,39 +34,75 @@ public static class PacketCodec
 
     public static DecodeResult Decode(ReadOnlySpan<byte> data)
     {
-        if (data.Length < HeaderSize) return new(DecodeStatus.TooShort, default, null);
+        var status = Peek(data, out var header);
+        if (status != DecodeStatus.Ok) return new(status, header, null);
 
-        var header = MemoryMarshal.Read<PacketHeader>(data);
-        if (header.PacketFormat != PacketFormat.Version) return new(DecodeStatus.WrongFormat, header, null);
-
-        return header.PacketId switch
+        IPacket? packet = header.PacketId switch
         {
-            PacketId.Motion => Read<MotionPacket>(data, header),
-            PacketId.Session => Read<SessionPacket>(data, header),
-            PacketId.LapData => Read<LapDataPacket>(data, header),
-            PacketId.Event => Read<EventPacket>(data, header),
-            PacketId.Participants => Read<ParticipantsPacket>(data, header),
-            PacketId.CarSetups => Read<CarSetupsPacket>(data, header),
-            PacketId.CarTelemetry => Read<CarTelemetryPacket>(data, header),
-            PacketId.CarStatus => Read<CarStatusPacket>(data, header),
-            PacketId.FinalClassification => Read<FinalClassificationPacket>(data, header),
-            PacketId.CarDamage => Read<CarDamagePacket>(data, header),
-            PacketId.SessionHistory => Read<SessionHistoryPacket>(data, header),
-            PacketId.TyreSets => Read<TyreSetsPacket>(data, header),
-            PacketId.ExtendedMotion => Read<MotionExPacket>(data, header),
-            PacketId.LapPositions => Read<LapPositionsPacket>(data, header),
-            PacketId.CarTelemetry2 => Read<CarTelemetry2Packet>(data, header),
-            _ => new(DecodeStatus.Unhandled, header, null),
+            PacketId.Motion => Read<MotionPacket>(data),
+            PacketId.Session => Read<SessionPacket>(data),
+            PacketId.LapData => Read<LapDataPacket>(data),
+            PacketId.Event => Read<EventPacket>(data),
+            PacketId.Participants => Read<ParticipantsPacket>(data),
+            PacketId.CarSetups => Read<CarSetupsPacket>(data),
+            PacketId.CarTelemetry => Read<CarTelemetryPacket>(data),
+            PacketId.CarStatus => Read<CarStatusPacket>(data),
+            PacketId.FinalClassification => Read<FinalClassificationPacket>(data),
+            PacketId.CarDamage => Read<CarDamagePacket>(data),
+            PacketId.SessionHistory => Read<SessionHistoryPacket>(data),
+            PacketId.TyreSets => Read<TyreSetsPacket>(data),
+            PacketId.ExtendedMotion => Read<MotionExPacket>(data),
+            PacketId.LapPositions => Read<LapPositionsPacket>(data),
+            PacketId.CarTelemetry2 => Read<CarTelemetry2Packet>(data),
+            _ => null,
         };
+        return new(DecodeStatus.Ok, header, packet);
     }
+
+    /// <summary>
+    /// Reads the header and checks that a whole packet with a known layout follows,
+    /// without reading it: <see cref="Read{T}"/> then reads it straight into its struct.
+    /// Unlike <see cref="Decode"/> this never boxes the packet.
+    /// </summary>
+    public static DecodeStatus Peek(ReadOnlySpan<byte> data, out PacketHeader header)
+    {
+        header = default;
+        if (data.Length < HeaderSize) return DecodeStatus.TooShort;
+
+        header = MemoryMarshal.Read<PacketHeader>(data);
+        if (header.PacketFormat != PacketFormat.Version) return DecodeStatus.WrongFormat;
+
+        var size = LayoutSize(header.PacketId);
+        if (size == 0) return DecodeStatus.Unhandled;
+        return data.Length < size ? DecodeStatus.TooShort : DecodeStatus.Ok;
+    }
+
+    /// <summary>Reads a packet that <see cref="Peek"/> accepted.</summary>
+    public static T Read<T>(ReadOnlySpan<byte> data) where T : unmanaged, IPacket => MemoryMarshal.Read<T>(data);
+
+    /// <summary>Bytes in the layout for a packet id; 0 for ids this library has no layout for.</summary>
+    public static int LayoutSize(PacketId id) => id switch
+    {
+        PacketId.Motion => Unsafe.SizeOf<MotionPacket>(),
+        PacketId.Session => Unsafe.SizeOf<SessionPacket>(),
+        PacketId.LapData => Unsafe.SizeOf<LapDataPacket>(),
+        PacketId.Event => Unsafe.SizeOf<EventPacket>(),
+        PacketId.Participants => Unsafe.SizeOf<ParticipantsPacket>(),
+        PacketId.CarSetups => Unsafe.SizeOf<CarSetupsPacket>(),
+        PacketId.CarTelemetry => Unsafe.SizeOf<CarTelemetryPacket>(),
+        PacketId.CarStatus => Unsafe.SizeOf<CarStatusPacket>(),
+        PacketId.FinalClassification => Unsafe.SizeOf<FinalClassificationPacket>(),
+        PacketId.CarDamage => Unsafe.SizeOf<CarDamagePacket>(),
+        PacketId.SessionHistory => Unsafe.SizeOf<SessionHistoryPacket>(),
+        PacketId.TyreSets => Unsafe.SizeOf<TyreSetsPacket>(),
+        PacketId.ExtendedMotion => Unsafe.SizeOf<MotionExPacket>(),
+        PacketId.LapPositions => Unsafe.SizeOf<LapPositionsPacket>(),
+        PacketId.CarTelemetry2 => Unsafe.SizeOf<CarTelemetry2Packet>(),
+        _ => 0,
+    };
 
     public static byte[] Encode<T>(in T packet) where T : unmanaged, IPacket =>
         MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in packet)).ToArray();
 
     public static int SizeOf<T>() where T : unmanaged, IPacket => Unsafe.SizeOf<T>();
-
-    private static DecodeResult Read<T>(ReadOnlySpan<byte> data, PacketHeader header) where T : unmanaged, IPacket =>
-        data.Length < Unsafe.SizeOf<T>()
-            ? new(DecodeStatus.TooShort, header, null)
-            : new(DecodeStatus.Ok, header, MemoryMarshal.Read<T>(data));
 }
