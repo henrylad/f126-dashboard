@@ -150,6 +150,17 @@ export function sessionExport(snap: Snapshot, store: LapView, now = new Date()):
       ),
     });
   }
+  const coasts = mineWith('coasts');
+  if (coasts.length) {
+    files.push({
+      name: 'lift_and_coast.csv',
+      text: toCsv(
+        ['lap', 'lap_number', 'kind', 'lap_time_ms', 'from_m', 'to_m', 'length_m', 'time_ms', 'entry_kmh', 'exit_kmh', 'harvested_kj', 'ends_on'],
+        coasts.flatMap((o) => o.lap.coasts!.map((c) => [...lapCells(o), c.fromM, c.toM, Math.round((c.toM - c.fromM) * 10) / 10, c.ms,
+          c.entryKmh, c.exitKmh, kj(c.harvestedJ), c.intoBraking ? 'brake' : 'throttle'])),
+      ),
+    });
+  }
   if (p?.tyreSets) {
     files.push({
       name: 'tyre_sets.csv',
@@ -210,6 +221,12 @@ energy_segments.csv
                  stretch), the share in Boost and in overtake mode, and the lift-and-
                  coast distance (neither pedal above 5 % at > 80 km/h) with what it
                  harvested. Shows where energy is won and spent on the lap.
+lift_and_coast.csv
+                 Every stretch of at least 10 m off the throttle and not yet braking on
+                 your laps: where, how long, speed in and out, energy harvested, and
+                 whether it ended on the brake (lift before a braking point) or back on
+                 the throttle. Compare the same corner across laps to see whether
+                 lifting gains energy or only costs time.
 tyre_sets.csv    Your tyre sets for the weekend (when the game sent them):
                  wear, laps left, lap time against the fitted set.
 

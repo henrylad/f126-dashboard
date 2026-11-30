@@ -22,7 +22,8 @@ function fixture() {
     { index: 1, fromM: 0, toM: 218.8, timeMs: 3000, deployedJ: 120_000, harvestedJ: 0, boostPct: 100, overtakePct: 0, coastM: 0, coastHarvestJ: 0 },
     { index: 2, fromM: 218.8, toM: 437.6, timeMs: 3100, deployedJ: 10_000, harvestedJ: 150_000, boostPct: 0, overtakePct: 0, coastM: 42.5, coastHarvestJ: 30_000 },
   ];
-  const mine = { ...lap(4, 82_700, [3000, 3100], 'timed', samples), setup, wheels, energy, stats: { ...lap(4, 0, []).stats, speedTrapKmh: 331.5, posStart: 3, posEnd: 2, aheadMinS: 0.42, trafficPct: 37.5, safetyCar: 2, warnings: 1, trackLimitWarnings: 1, flashback: false } };
+  const coasts = [{ fromM: 1210, toM: 1262.5, ms: 640, entryKmh: 302, exitKmh: 291, harvestedJ: 48_000, intoBraking: true }];
+  const mine = { ...lap(4, 82_700, [3000, 3100], 'timed', samples), setup, wheels, energy, coasts, stats: { ...lap(4, 0, []).stats, speedTrapKmh: 331.5, posStart: 3, posEnd: 2, aheadMinS: 0.42, trafficPct: 37.5, safetyCar: 2, warnings: 1, trackLimitWarnings: 1, flashback: false } };
   const theirs = { ...lap(9, 82_200, []), carIdx: 3 };
   const store = new LapView();
   store.loadHistory({
@@ -55,7 +56,7 @@ describe('sessionExport', () => {
   });
 
   it('contains the session, laps, samples and speed traps with a README', () => {
-    expect(Object.keys(files)).toEqual(['README.txt', 'session.csv', 'laps.csv', 'samples.csv', 'speed_traps.csv', 'energy_segments.csv']);
+    expect(Object.keys(files)).toEqual(['README.txt', 'session.csv', 'laps.csv', 'samples.csv', 'speed_traps.csv', 'energy_segments.csv', 'lift_and_coast.csv']);
   });
 
   it('writes the session facts and the current setup', () => {
@@ -99,6 +100,13 @@ describe('sessionExport', () => {
     const [first, second] = rows(files['energy_segments.csv']);
     expect(first).toMatchObject({ lap: 'L4', segment: '1', to_m: '218.8', deployed_kj: '120', net_kj: '-120', boost_pct: '100' });
     expect(second).toMatchObject({ harvested_kj: '150', net_kj: '140', coast_m: '42.5', coast_harvested_kj: '30' });
+  });
+
+  it('lists the lift-and-coast stretches of your laps', () => {
+    expect(rows(files['lift_and_coast.csv'])).toEqual([{
+      lap: 'L4', lap_number: '4', kind: 'timed', lap_time_ms: '82700', from_m: '1210', to_m: '1262.5', length_m: '52.5', time_ms: '640',
+      entry_kmh: '302', exit_kmh: '291', harvested_kj: '48', ends_on: 'brake',
+    }]);
   });
 
   it('ranks the speed traps', () => {
