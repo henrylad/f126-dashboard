@@ -1,7 +1,8 @@
 namespace PitWall.Core.Laps;
 
 /// <summary>
-/// Per-wheel summary of one of your laps, from its full-rate frames. Lists are ordered
+/// Per-wheel summary of a lap from its full-rate frames (your laps, and other drivers'
+/// fastest; slip, ride height and balance need extended motion, which only your car has). Lists are ordered
 /// RL, RR, FL, FR like the packets. Averages are weighted by distance.
 /// </summary>
 public sealed record LapWheelStats
@@ -16,11 +17,14 @@ public sealed record LapWheelStats
     public required IReadOnlyList<double> PressureAvg { get; init; }
     /// <summary>Brake temperature, °C.</summary>
     public required IReadOnlyList<double> BrakeMax { get; init; }
-    /// <summary>Highest wheelspin and deepest lock, both as positive slip ratios, %.</summary>
-    public required IReadOnlyList<double> SpinMax { get; init; }
-    public required IReadOnlyList<double> LockMax { get; init; }
-    /// <summary>Share of the lap with more than 10 % slip either way, %.</summary>
-    public required IReadOnlyList<double> SlipPct { get; init; }
+    /// <summary>
+    /// Highest wheelspin and deepest lock, both as positive slip ratios, %, and the share
+    /// of the lap with more than 10 % slip either way. Null without extended motion
+    /// (other drivers' laps).
+    /// </summary>
+    public IReadOnlyList<double>? SpinMax { get; init; }
+    public IReadOnlyList<double>? LockMax { get; init; }
+    public IReadOnlyList<double>? SlipPct { get; init; }
     /// <summary>Lowest ride height, mm; null without extended motion.</summary>
     public double? RideFrontMin { get; init; }
     public double? RideRearMin { get; init; }
@@ -123,7 +127,7 @@ public static class LapDetail
             if (onKerb) kerb += ds;
             if (off) offTrack += ds;
             // Zero means the game sent no extended motion for this frame.
-            hasMotion |= f.SlipAngle != default;
+            hasMotion |= f.SlipAngle != default || f.Slip != default;
             sideSlip = Math.Max(sideSlip, Math.Abs(f.SideSlip));
             if (Math.Abs(f.GLat) > CorneringG)
             {
@@ -147,9 +151,9 @@ public static class LapDetail
             InnerMax = Rounded(innerMax),
             PressureAvg = [.. pressureSum.Select(x => Round(x / dist, 2))],
             BrakeMax = Rounded(brakeMax),
-            SpinMax = Rounded(spin),
-            LockMax = Rounded(lockMax),
-            SlipPct = [.. slipDist.Select(x => Round(x / dist * 100, 1))],
+            SpinMax = hasMotion ? Rounded(spin) : null,
+            LockMax = hasMotion ? Rounded(lockMax) : null,
+            SlipPct = hasMotion ? [.. slipDist.Select(x => Round(x / dist * 100, 1))] : null,
             RideFrontMin = rideFront is { } rf ? Round(rf, 1) : null,
             RideRearMin = rideRear is { } rr ? Round(rr, 1) : null,
             KerbPct = Round(kerb / dist * 100, 1),

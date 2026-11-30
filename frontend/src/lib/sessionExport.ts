@@ -40,7 +40,7 @@ const WHEEL_HEADER = [
   'ride_height_front_min_mm', 'ride_height_rear_min_mm', 'kerb_pct', 'off_track_pct',
 ];
 const wheelCells = (w: LapWheelStats | null | undefined): Cell[] =>
-  w ? [...WHEEL_STATS.flatMap(([k]) => w[k] as number[]), w.rideFrontMin, w.rideRearMin, w.kerbPct, w.offTrackPct]
+  w ? [...WHEEL_STATS.flatMap(([k]) => (w[k] as number[] | null) ?? [null, null, null, null]), w.rideFrontMin, w.rideRearMin, w.kerbPct, w.offTrackPct]
     : new Array<Cell>(WHEEL_HEADER.length).fill(null);
 
 const compoundName = (visual: number) => COMPOUNDS[visual] ?? String(visual);

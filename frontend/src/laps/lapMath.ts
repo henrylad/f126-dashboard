@@ -98,7 +98,7 @@ export interface Lap {
   saved?: { savedAt: string; sessionType: number } | null;
   /** Your setup at the end of the lap; null for other drivers. */
   setup?: SetupInfo | null;
-  /** Per-wheel summary from the full-rate frames; only your laps recorded by frame. */
+  /** Per-wheel summary from the full-rate frames; your laps and other drivers' fastest, recorded by frame. */
   wheels?: LapWheelStats | null;
   /** Energy per mini sector from the game's counters; only your laps recorded by frame. */
   energy?: EnergySegment[] | null;
@@ -166,11 +166,11 @@ export interface LapWheelStats {
   pressureAvg: Wheels<number>;
   /** Brake temperature, °C. */
   brakeMax: Wheels<number>;
-  /** Highest wheelspin and deepest lock, positive slip ratios in %. */
-  spinMax: Wheels<number>;
-  lockMax: Wheels<number>;
-  /** Share of the lap beyond 10 % slip, %. */
-  slipPct: Wheels<number>;
+  /** Highest wheelspin and deepest lock, positive slip ratios in %; null on other drivers' laps. */
+  spinMax: Wheels<number> | null;
+  lockMax: Wheels<number> | null;
+  /** Share of the lap beyond 10 % slip, %; null on other drivers' laps. */
+  slipPct: Wheels<number> | null;
   /** Lowest ride height, mm. */
   rideFrontMin: number | null;
   rideRearMin: number | null;

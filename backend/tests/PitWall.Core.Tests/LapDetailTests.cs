@@ -37,12 +37,23 @@ public class LapDetailTests
         var w = LapDetail.Wheels(frames)!;
 
         Assert.Equal([18, 3, 0, 0], w.SpinMax);
-        Assert.Equal(25, w.LockMax[2]);
-        Assert.Equal(10, w.SlipPct[0]);
+        Assert.Equal(25, w.LockMax![2]);
+        Assert.Equal(10, w.SlipPct![0]);
         Assert.Equal(5, w.KerbPct);
         Assert.Equal(2, w.OffTrackPct);
         Assert.Null(w.RideFrontMin);
         Assert.Null(w.BalanceDeg);
+    }
+
+    [Fact]
+    public void Leaves_slip_empty_without_extended_motion()
+    {
+        var w = LapDetail.Wheels(Frames((_, f) => f with { TyreSurface = new(90, 90, 95, 95) }))!;
+
+        Assert.Equal(95, w.SurfaceAvg[2]);
+        Assert.Null(w.SpinMax);
+        Assert.Null(w.LockMax);
+        Assert.Null(w.SlipPct);
     }
 
     [Fact]

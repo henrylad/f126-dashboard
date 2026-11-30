@@ -198,7 +198,7 @@ internal sealed class LapArchive(MiniSectorTimer minis)
         {
             Setup = car.IsPlayer ? r.Setup : null,
         };
-        if (car.IsPlayer && r.Detail.Count > 1)
+        if (r.Detail.Count > 1)
         {
             lap = lap with
             {
