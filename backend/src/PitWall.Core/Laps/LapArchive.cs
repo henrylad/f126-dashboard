@@ -50,6 +50,8 @@ internal sealed class LapArchive(MiniSectorTimer minis)
     private readonly Dictionary<int, CarRecorder> _recorders = [];
     private readonly List<Lap> _laps = [];
     private readonly Dictionary<int, FrameSample[]> _details = [];
+    /// <summary>Other drivers' fastest laps' frames, by car.</summary>
+    private readonly Dictionary<int, (int LapId, FrameSample[] Frames)> _bestDetails = [];
     private int _lapSeq;
 
     private readonly List<Lap> _addedLaps = [];
@@ -62,7 +64,14 @@ internal sealed class LapArchive(MiniSectorTimer minis)
     public IReadOnlyList<Sample> Current(int carIdx) => _recorders.TryGetValue(carIdx, out var r) ? r.Current : NoSamples;
 
     /// <summary>Full-rate frames of one of your laps, or null when they were not kept.</summary>
-    public IReadOnlyList<FrameSample>? Detail(int lapId) => _details.GetValueOrDefault(lapId);
+    public IReadOnlyList<FrameSample>? Detail(int lapId) =>
+        _details.GetValueOrDefault(lapId) ?? _bestDetails.Values.FirstOrDefault(b => b.LapId == lapId).Frames;
+
+    /// <summary>Every other driver's fastest lap with its full-rate frames, fastest first.</summary>
+    public List<(Lap Lap, IReadOnlyList<FrameSample> Frames)> BestFrames(int exceptCarIdx) =>
+        [.. Bests(exceptCarIdx)
+            .Where(l => _bestDetails.TryGetValue(l.CarIdx, out var b) && b.LapId == l.Id)
+            .Select(l => (l, (IReadOnlyList<FrameSample>)_bestDetails[l.CarIdx].Frames))];
 
     public Lap? Best(int carIdx) => _recorders.TryGetValue(carIdx, out var r) ? r.Best : null;
 
@@ -77,6 +86,7 @@ internal sealed class LapArchive(MiniSectorTimer minis)
         _recorders.Clear();
         _laps.Clear();
         _details.Clear();
+        _bestDetails.Clear();
         _lapSeq = 0;
         _addedLaps.Clear();
         _removedLapIds.Clear();
@@ -203,7 +213,11 @@ internal sealed class LapArchive(MiniSectorTimer minis)
         if (kind == LapKind.Timed && lap.TimeMs > 0 && (r.Best is null || lap.TimeMs < r.Best.TimeMs))
         {
             r.Best = lap;
-            if (!car.IsPlayer) _changedBests[car.Idx] = lap;
+            if (!car.IsPlayer)
+            {
+                _changedBests[car.Idx] = lap;
+                if (r.Detail.Count > 0) _bestDetails[car.Idx] = (lap.Id, [.. r.Detail]);
+            }
         }
         if (!car.IsPlayer) return;
 

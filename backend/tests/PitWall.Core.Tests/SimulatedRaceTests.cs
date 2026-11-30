@@ -197,8 +197,23 @@ public class SimulatedRaceTests
         Assert.InRange(frames.Count, best.TimeMs / 1000 * RaceSimulator.TickHz - 5, best.TimeMs / 1000 * RaceSimulator.TickHz + 5);
         Assert.True(frames.Count > best.Samples.Count * 1.5);
         Assert.True(frames.Zip(frames.Skip(1)).All(p => p.Second.D > p.First.D));
-        Assert.Null(laps.Detail(laps.DriverBests()[0].Id));
         Assert.Null(Run(seconds: 200, byFrame: false).Laps.Detail(best.Id));
+    }
+
+    [Fact]
+    public void Other_drivers_fastest_laps_keep_their_frames()
+    {
+        var (_, laps) = Run(seconds: 200);
+        var field = laps.FieldFramesOf(laps.SessionUid);
+
+        Assert.Equal(laps.DriverBests().Select(l => l.Id), field.Select(f => f.Lap.Id));
+        var (lap, frames) = field[0];
+        Assert.InRange(frames.Count, lap.TimeMs / 1000 * RaceSimulator.TickHz - 5, lap.TimeMs / 1000 * RaceSimulator.TickHz + 5);
+        Assert.Same(frames, laps.Detail(lap.Id));
+        // Their tyres and brakes are known, their extended motion is not.
+        Assert.Contains(frames, f => f.TyreSurface.FL > 0 && f.BrakeTemp.FL > 0);
+        Assert.All(frames, f => Assert.Equal(default, f.SlipAngle));
+        Assert.DoesNotContain(laps.Laps, l => field.Any(f => f.Lap.Id == l.Id));
     }
 
     [Fact]
