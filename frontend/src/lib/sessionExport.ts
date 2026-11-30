@@ -151,6 +151,26 @@ function eventsCsv(events: LoggedEvent[], nameOf: (idx: number) => string): stri
   ]));
 }
 
+/** Words for the settings where the game's numbers aren't obvious; the rest stay numbers. */
+const SETTING_NAMES: Record<string, string[]> = {
+  steeringAssist: ['off', 'on'], brakingAssist: ['off', 'low', 'medium', 'high'],
+  gearboxAssist: ['', 'manual', 'manual + suggested gear', 'automatic'], absAssist: ['off', 'on'],
+  tractionControlAssist: ['off', 'medium', 'full'], pitAssist: ['off', 'on'], pitReleaseAssist: ['off', 'on'],
+  ersAssist: ['off', 'on'], dynamicRacingLine: ['off', 'corners only', 'full'], dynamicRacingLineType: ['2D', '3D'],
+  forecastAccuracy: ['perfect', 'approximate'], surfaceType: ['simplified', 'realistic'], tyreTemperature: ['surface only', 'surface and carcass'],
+  lowFuelMode: ['easy', 'hard'], raceStarts: ['manual', 'assisted'], cornerCuttingStringency: ['regular', 'strict'],
+  parcFermeRules: ['off', 'on'], equalCarPerformance: ['off', 'on'],
+};
+const snake = (k: string) => k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+
+/** The session's assists and rules as session.csv rows (setting_*). */
+function settingsRows(settings: Record<string, number> | null | undefined): [string, Cell][] {
+  if (!settings) return [];
+  return Object.entries(settings).map(([k, v]) => [`setting_${snake(k)}`, SETTING_NAMES[k]?.[v] || v]);
+}
+
+const WEATHER_NAMES = ['clear', 'light cloud', 'overcast', 'light rain', 'heavy rain', 'storm'];
+
 interface Owned { lap: Lap; group: 'yours' | 'driver best'; driver: string; team: string; label: string }
 
 /**
@@ -234,6 +254,7 @@ function sessionFiles(
     ['your_laps', store.laps.length],
     ['driver_best_laps', store.driverBests().length],
     ...SETUP_HEADER.map((name, i): [string, Cell] => [`current_${name}`, setupCells(p?.setup)[i]]),
+    ...settingsRows(field?.settings),
   ];
 
   const lapHeader = [
@@ -367,6 +388,19 @@ function sessionFiles(
       ),
     });
   }
+  if (field?.conditions?.length) {
+    const len = s?.trackLength ?? 0;
+    const zone = (z: { start: number; end: number }) => (len ? `${Math.round(z.start * len)}-${Math.round(z.end * len)} m` : `${z.start}-${z.end}`);
+    files.push({
+      name: 'conditions.csv',
+      text: toCsv(
+        ['session_time_s', 'weather', 'track_temp_c', 'air_temp_c', 'rain_pct', 'safety_car', 'yellow_flag_zones', 'your_lap', 'your_lap_distance_m'],
+        field.conditions.map((c) => [c.t, WEATHER_NAMES[c.weather] ?? c.weather, c.trackTemp, c.airTemp, c.rainPct,
+          ['none', 'safety car', 'virtual safety car', 'formation lap'][c.safetyCar] ?? c.safetyCar,
+          c.yellowZones.map(zone).join('; '), c.playerPlace?.lap, c.playerPlace?.lapDistance]),
+      ),
+    });
+  }
   if (field?.classification.length) files.push({ name: 'classification.csv', text: classificationCsv(field.classification) });
   if (field?.events.length) files.push({ name: 'events.csv', text: eventsCsv(field.events, driverOf) });
   if (p?.tyreSets) {
@@ -393,7 +427,10 @@ other driver's fastest lap. Numbers use a dot as decimal separator. Files with o
 row per lap or event start with driver and lap (e.g. "L7" or "NOR L5").
 
 session.csv      Track, session type, weather, temperatures, your speed trap and your
-                 current car setup (current_setup_*), as key,value pairs.
+                 current car setup (current_setup_*), as key,value pairs. setting_* are
+                 the session's assists (traction control, ABS, gearbox, racing line, ...)
+                 and rules (AI difficulty, damage, corner cutting, safety car, ...);
+                 laps with assists on don't compare with laps without.
 laps.csv         One row per lap. group = yours / driver best. kind = timed (clean lap
                  from line to line), invalid, out, in, pit or partial.
                  s1..s3 and mini_1..mini_25 in ms. Energy in MJ (battery holds 4 MJ).
@@ -487,6 +524,10 @@ damage.csv       Every car's damage as it happened: when, where on the lap, the 
                  (wings, floor, diffuser, sidepod, gearbox, engine, tyres, brakes, DRS/ERS
                  faults, engine failures) and the damage before and after, %. A part is
                  logged once it moved 2 points, so a hit is one row and slow wear a few.
+conditions.csv   How the session's conditions changed: a row whenever the weather, track
+                 or air temperature, the chance of rain, the safety car or the yellow
+                 flags changed, with the yellow zones in metres of the lap and where you
+                 were at the time.
 tyre_sets.csv    Your tyre sets for the weekend (when the game sent them):
                  wear, laps left, lap time against the fitted set.
 
