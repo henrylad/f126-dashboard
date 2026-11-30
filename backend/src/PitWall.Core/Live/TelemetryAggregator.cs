@@ -42,6 +42,13 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     private CarSetupsPacket? _setups;
     private TyreSetsPacket? _tyreSets;
     private FinalClassificationPacket? _classification;
+    /// <summary>
+    /// Built from the kept packets when first asked for, and dropped when a new packet
+    /// replaces them: frames and snapshots ask far more often than these packets arrive.
+    /// </summary>
+    private SessionInfo? _sessionInfo;
+    private (int Idx, SetupInfo Setup)? _playerSetup;
+    private TyreSetsInfo? _playerTyreSets;
     /// <summary>The feed as last sent, kept until an event changes it.</summary>
     private FeedEvent[]? _feedEvents;
     private long? _lastPacketAt;
@@ -112,6 +119,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         {
             case PacketId.Session:
                 _session = PacketCodec.Read<SessionPacket>(data);
+                _sessionInfo = null;
                 _conditions.Add(header.SessionTime, In(in _session), PlaceOf(header.PlayerCarIndex));
                 break;
             case PacketId.Participants:
@@ -131,12 +139,19 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
                 break;
             case PacketId.CarTelemetry2: _telemetry2 = PacketCodec.Read<CarTelemetry2Packet>(data); break;
             case PacketId.ExtendedMotion: _motionEx = PacketCodec.Read<MotionExPacket>(data); break;
-            case PacketId.CarSetups: _setups = PacketCodec.Read<CarSetupsPacket>(data); break;
+            case PacketId.CarSetups:
+                _setups = PacketCodec.Read<CarSetupsPacket>(data);
+                _playerSetup = null;
+                break;
             case PacketId.TyreSets:
             {
                 var p = PacketCodec.Read<TyreSetsPacket>(data);
                 if (p.CarIdx < PacketFormat.MaxCars) _fieldTyreSets[p.CarIdx] = p;
-                if (p.CarIdx == header.PlayerCarIndex) _tyreSets = p;
+                if (p.CarIdx == header.PlayerCarIndex)
+                {
+                    _tyreSets = p;
+                    _playerTyreSets = null;
+                }
                 break;
             }
             case PacketId.SessionHistory: OnSessionHistory(PacketCodec.Read<SessionHistoryPacket>(data)); break;
@@ -172,7 +187,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
             WrongFormat = _wrongFormat,
             GameVersion = _header is { } h ? $"{h.GameMajorVersion}.{h.GameMinorVersion:00}" : "",
             SessionTime = _header?.SessionTime ?? 0,
-            Session = BuildSessionInfo(),
+            Session = SessionInfoNow(),
             Cars = BuildCarRows(),
             Player = BuildPlayerDetail(),
             Events = _feedEvents ??= [.. _feed.Events],
@@ -187,11 +202,11 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     /// </summary>
     public GameFrame? Frame()
     {
-        if (_header is not { } header || BuildSessionInfo() is not { } session || _telemetry is null) return null;
+        if (_header is not { } header || SessionInfoNow() is not { } session || _telemetry is null) return null;
         var rows = BuildCarRows();
         if (rows.Count == 0) return null;
         var i = header.PlayerCarIndex;
-        var setup = i < PacketFormat.MaxCars && _setups.HasValue ? BuildSetup(In(in _setups).Cars[i], In(in _setups).NextFrontWingValue) : null;
+        var setup = PlayerSetup(i);
         return new GameFrame(session, [.. rows.Select(r => new CarFrame(r, BuildDetail(header, r)))], setup);
     }
 
@@ -289,6 +304,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         _sessionUid = uid;
         _frame = null;
         _session = null;
+        _sessionInfo = null;
         _participants = null;
         _motion = null;
         _lap = null;
@@ -298,7 +314,9 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         _telemetry2 = null;
         _motionEx = null;
         _setups = null;
+        _playerSetup = null;
         _tyreSets = null;
+        _playerTyreSets = null;
         _classification = null;
         Array.Clear(_bestLapMs);
         Array.Clear(_history);
@@ -451,6 +469,19 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         if (idx >= PacketFormat.MaxCars || !_lap.HasValue) return null;
         ref readonly var l = ref In(in _lap).Cars[idx];
         return new CarPlace(l.CurrentLapNum, Math.Round(l.LapDistance, 1));
+    }
+
+    private SessionInfo? SessionInfoNow() => _sessionInfo ??= BuildSessionInfo();
+
+    /// <summary>The setup of the player's car (index <paramref name="i"/>); null before the setups packet.</summary>
+    private SetupInfo? PlayerSetup(int i)
+    {
+        if (i >= PacketFormat.MaxCars || !_setups.HasValue) return null;
+        ref readonly var setups = ref In(in _setups);
+        if (_playerSetup is { } known && known.Idx == i) return known.Setup;
+        var setup = BuildSetup(setups.Cars[i], setups.NextFrontWingValue);
+        _playerSetup = (i, setup);
+        return setup;
     }
 
     private SessionInfo? BuildSessionInfo()
@@ -742,8 +773,8 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
                 SpeedTrapLap = l.SpeedTrapFastestLap,
             },
             Chassis = _motionEx.HasValue ? BuildChassis(In(in _motionEx)) : null,
-            Setup = _setups.HasValue ? BuildSetup(In(in _setups).Cars[i], In(in _setups).NextFrontWingValue) : null,
-            TyreSets = _tyreSets.HasValue ? BuildTyreSets(In(in _tyreSets)) : null,
+            Setup = PlayerSetup(i),
+            TyreSets = _playerTyreSets ??= _tyreSets.HasValue ? BuildTyreSets(In(in _tyreSets)) : null,
         };
     }
 
