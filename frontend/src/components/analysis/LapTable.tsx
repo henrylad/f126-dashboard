@@ -16,13 +16,15 @@ const KIND_LABEL: Record<Lap['kind'], string> = {
 const TRAFFIC_PCT = 25;
 const SAFETY_CAR = ['', 'SC', 'VSC', 'Formation'];
 
-/** Why a lap may not compare fairly: traffic, safety car, warnings, flashback. */
+/** Why a lap may not compare fairly: traffic, safety car, flags, warnings, flashback. */
 function lapFlags(l: Lap): { label: string; title: string }[] {
   const st = l.stats, flags: { label: string; title: string }[] = [];
   if (st.safetyCar) flags.push({ label: SAFETY_CAR[st.safetyCar] ?? 'SC', title: 'Safety car out during this lap' });
   if ((st.trafficPct ?? 0) >= TRAFFIC_PCT) flags.push({ label: 'Traffic', title: `${st.trafficPct!.toFixed(0)}% of the lap within 1.5 s of a car ahead` });
   if (st.trackLimitWarnings) flags.push({ label: `Track limits ×${st.trackLimitWarnings}`, title: 'Track-limit warnings given during this lap' });
   if (st.flashback) flags.push({ label: 'Flashback', title: 'A flashback rewound into this lap' });
+  if (st.yellowFlag) flags.push({ label: 'Yellow', title: 'A yellow flag was shown during this lap (danger ahead: lift, no overtaking)' });
+  if (st.blueFlag) flags.push({ label: 'Blue', title: 'A blue flag was shown during this lap (being lapped)' });
   return flags;
 }
 
