@@ -430,7 +430,44 @@ export interface SessionField {
   history: CarHistory[];
   classification: ClassificationRow[];
   events: LoggedEvent[];
+  damage?: DamageEvent[];
+  pitStops?: PitStop[];
+  tyreSets?: { carIdx: number; sets: TyreSetsInfo }[];
+  conditions?: ConditionSample[];
+  settings?: SessionSettings | null;
 }
+
+/** A part of a car got more damaged (or a fault appeared or cleared). */
+export interface DamageEvent { t: number; carIdx: number; place: CarPlace | null; part: string; from: number; to: number }
+
+/** One trip down the pit lane. */
+export interface PitStop {
+  /** Session time the car entered the pit lane, s. */
+  t: number;
+  carIdx: number;
+  lap: number;
+  laneMs: number;
+  stationaryMs: number;
+  compoundBefore: number;
+  compoundAfter: number;
+  tyreAgeBefore: number;
+  servedPenalty: boolean;
+}
+
+/** The session's conditions from a moment on, until the next one. */
+export interface ConditionSample {
+  t: number;
+  weather: number;
+  trackTemp: number;
+  airTemp: number;
+  rainPct: number;
+  safetyCar: number;
+  yellowZones: Zone[];
+  playerPlace: CarPlace | null;
+}
+
+/** The session's assists and rules, as the game's numbers. */
+export type SessionSettings = Record<string, number>;
 
 /** The session before the current one, as the history message announces it. */
 export interface PreviousSessionInfo { sessionUid: string; trackId: number; sessionType: number; laps: number }

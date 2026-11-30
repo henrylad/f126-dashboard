@@ -53,6 +53,10 @@ function fixture() {
       { carIdx: 3, driver: 'NORRIS', teamId: 484, isPlayer: false, bestLap: 1, laps: [hl(1, 82_200), hl(2, 82_900, false)],
         stints: [{ endLap: null, actualCompound: 16, visualCompound: 16 }] },
     ],
+    pitStops: [
+      { t: 1210.5, carIdx: 3, lap: 14, laneMs: 21_400, stationaryMs: 2_350, compoundBefore: 17, compoundAfter: 18, tyreAgeBefore: 14, servedPenalty: false },
+      { t: 2400, carIdx: 3, lap: 27, laneMs: 26_900, stationaryMs: 7_400, compoundBefore: 18, compoundAfter: 16, tyreAgeBefore: 13, servedPenalty: true },
+    ],
     classification: [
       { carIdx: 3, driver: 'NORRIS', teamId: 484, isPlayer: false, position: 1, laps: 30, grid: 2, points: 25, pitStops: 1, resultStatus: 3, resultReason: 2,
         bestLapMs: 82_200, totalRaceTimeS: 2_501.25, penaltiesS: 5, penalties: 1,
@@ -87,7 +91,7 @@ describe('sessionExport', () => {
   });
 
   it('contains the session, laps, samples and speed traps with a README', () => {
-    expect(Object.keys(files)).toEqual(['README.txt', 'session.csv', 'laps.csv', 'samples.csv', 'speed_traps.csv', 'energy_segments.csv', 'lift_and_coast.csv', 'ers_actions.csv', 'lap_changes.csv', 'field_laps.csv', 'tyre_stints.csv', 'classification.csv', 'events.csv']);
+    expect(Object.keys(files)).toEqual(['README.txt', 'session.csv', 'laps.csv', 'samples.csv', 'speed_traps.csv', 'energy_segments.csv', 'lift_and_coast.csv', 'ers_actions.csv', 'lap_changes.csv', 'field_laps.csv', 'tyre_stints.csv', 'pit_stops.csv', 'classification.csv', 'events.csv']);
   });
 
   it('writes the session facts and the current setup', () => {
@@ -198,6 +202,14 @@ describe('sessionExport', () => {
     expect(warning).toMatchObject({ code: 'PENA', group: 'penalty', driver: 'VERSTAPPEN', lap: '5', lap_distance_m: '1180.4', kind: 'Warning', track_limits: 'true', penalty_lap: '5' });
     expect(overtake).toMatchObject({ group: 'overtake', driver: 'NORRIS', other_driver: 'VERSTAPPEN', your_lap_distance_m: '2002', track_limits: '' });
     expect(vsc).toMatchObject({ group: 'safety car', driver: '', kind: 'Virtual Safety Car', reason: 'deployed' });
+  });
+
+  it('writes every car\'s pit stops', () => {
+    expect(rows(files['pit_stops.csv']).map((r) => [r.driver, r.team, r.stop, r.lap, r.pit_lane_ms, r.stationary_ms, r.compound_before, r.compound_after, r.served_penalty]))
+      .toEqual([
+        ['NORRIS', 'McLaren', '1', '14', '21400', '2350', 'medium', 'hard', 'false'],
+        ['NORRIS', 'McLaren', '2', '27', '26900', '7400', 'hard', 'soft', 'true'],
+      ]);
   });
 
   it('leaves out the field files without the server\'s field data', () => {

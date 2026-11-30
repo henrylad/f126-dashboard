@@ -344,6 +344,20 @@ function sessionFiles(
     files.push({ name: 'field_laps.csv', text: fieldLapsCsv(field.history) });
     files.push({ name: 'tyre_stints.csv', text: stintsCsv(field.history) });
   }
+  if (field?.pitStops?.length) {
+    files.push({
+      name: 'pit_stops.csv',
+      text: toCsv(
+        ['driver', 'team', 'car_idx', 'is_player', 'stop', 'session_time_s', 'lap', 'pit_lane_ms', 'stationary_ms',
+          'compound_before', 'compound_after', 'tyre_age_before_laps', 'served_penalty'],
+        field.pitStops.map((st) => {
+          const n = field.pitStops!.filter((o) => o.carIdx === st.carIdx && o.t <= st.t).length;
+          return [driverOf(st.carIdx), teamOf(st.carIdx), st.carIdx, st.carIdx === p?.idx, n, st.t, st.lap, st.laneMs, st.stationaryMs,
+            compoundName(st.compoundBefore), compoundName(st.compoundAfter), st.tyreAgeBefore, st.servedPenalty];
+        }),
+      ),
+    });
+  }
   if (field?.classification.length) files.push({ name: 'classification.csv', text: classificationCsv(field.classification) });
   if (field?.events.length) files.push({ name: 'events.csv', text: eventsCsv(field.events, driverOf) });
   if (p?.tyreSets) {
@@ -457,6 +471,9 @@ events.csv       Everything race control reported, in order: session time, what
 lap_changes.csv  Every setting changed and flag shown during a lap: brake bias, fuel
                  mix, traction control, ABS, pit limiter and the flag shown to the car
                  (none / green / blue / yellow), with where and when, before and after.
+pit_stops.csv    Every car's pit stops: lap, time from pit entry to exit (pit_lane_ms),
+                 time stopped in the box (stationary_ms; 0 = drive-through), tyres
+                 before and after, age of the old set, and whether it served a penalty.
 tyre_sets.csv    Your tyre sets for the weekend (when the game sent them):
                  wear, laps left, lap time against the fitted set.
 
