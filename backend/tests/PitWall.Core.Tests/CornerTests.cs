@@ -110,4 +110,29 @@ public class CornerTests
         Assert.InRange(m.BalanceMid!.Value, -0.6, 0.6);
         Assert.Equal(-1.5, m.BalanceExit);
     }
+
+    [Fact]
+    public void Summarises_each_corner_over_the_laps()
+    {
+        var reference = Lap();
+        var corners = CornerFinder.Find(reference, 3000);
+        // Lap 2 brakes 20 m later and carries more speed; lap 3 is the reference again.
+        var laps = new[] { (2, Lap(brakeAt: 670, minSpeed: 110)), (3, reference) }
+            .Select(l => (l.Item1, (IReadOnlyList<CornerMetrics?>)[.. corners.Select(c => CornerMeasure.Measure(c, l.Item2))]))
+            .ToList();
+
+        var summary = CornerSummaries.Of(corners, laps);
+
+        var first = summary[0];
+        Assert.Equal(2, first.Laps);
+        Assert.Equal(2, first.BestLap);
+        Assert.Equal(660, first.MeanBrakeM);
+        Assert.Equal(14.1, first.BrakeSdM);
+        Assert.Equal(105, first.MeanMinKmh);
+        Assert.Null(summary[1].BrakeSdM); // a lift, nobody braked
+        // The theoretical best takes lap 2's first corner and the faster of the two elsewhere.
+        var best = CornerSummaries.TheoreticalBestMs(summary)!.Value;
+        Assert.Equal(summary.Sum(s => s.BestStretchMs!.Value), best);
+        Assert.True(best < reference[^1].T);
+    }
 }

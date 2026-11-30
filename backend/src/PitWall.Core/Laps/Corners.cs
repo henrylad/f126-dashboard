@@ -162,3 +162,49 @@ public static class CornerMeasure
         return channel(a) + (channel(b) - channel(a)) * f;
     }
 }
+
+/// <summary>One corner over many laps: the best and how consistent the laps were.</summary>
+/// <param name="Laps">How many laps covered the corner.</param>
+/// <param name="BestStretchMs">The fastest time over the corner's stretch and the lap that set it.</param>
+/// <param name="StretchSdMs">Standard deviation of the stretch times: how consistent the corner is.</param>
+/// <param name="BrakeSdM">Standard deviation of the braking point, m; null when the laps didn't brake.</param>
+public sealed record CornerSummary(
+    Corner Corner, int Laps, double? BestStretchMs, int? BestLap, double? MeanStretchMs, double? StretchSdMs,
+    double? MeanBrakeM, double? BrakeSdM, double? MeanMinKmh, double? MinKmhSd);
+
+public static class CornerSummaries
+{
+    /// <param name="laps">Each lap's number and its metrics per corner (in corner order, null where it didn't cover it).</param>
+    public static IReadOnlyList<CornerSummary> Of(IReadOnlyList<Corner> corners, IReadOnlyList<(int Lap, IReadOnlyList<CornerMetrics?> Metrics)> laps)
+    {
+        var result = new List<CornerSummary>(corners.Count);
+        for (var k = 0; k < corners.Count; k++)
+        {
+            var taken = laps.Where(l => l.Metrics[k] is not null).Select(l => (l.Lap, M: l.Metrics[k]!)).ToList();
+            var timed = taken.Where(t => t.M.StretchMs is not null).ToList();
+            var best = timed.Count > 0 ? timed.MinBy(t => t.M.StretchMs!.Value) : default;
+            var brakes = taken.Where(t => t.M.BrakeM is not null).Select(t => t.M.BrakeM!.Value).ToList();
+            result.Add(new CornerSummary(
+                corners[k], taken.Count,
+                timed.Count > 0 ? best.M.StretchMs : null, timed.Count > 0 ? best.Lap : null,
+                Mean(timed.Select(t => t.M.StretchMs!.Value).ToList()), Sd(timed.Select(t => t.M.StretchMs!.Value).ToList()),
+                Mean(brakes), Sd(brakes),
+                Mean(taken.Select(t => t.M.MinKmh).ToList()), Sd(taken.Select(t => t.M.MinKmh).ToList())));
+        }
+        return result;
+    }
+
+    /// <summary>The sum of the best stretch times: the lap you could have done. Null unless every corner has one.</summary>
+    public static double? TheoreticalBestMs(IReadOnlyList<CornerSummary> summaries) =>
+        summaries.Count > 0 && summaries.All(s => s.BestStretchMs is not null) ? summaries.Sum(s => s.BestStretchMs!.Value) : null;
+
+    private static double? Mean(List<double> v) => v.Count > 0 ? Math.Round(v.Average(), 1) : null;
+
+    /// <summary>Sample standard deviation; null for fewer than two values.</summary>
+    private static double? Sd(List<double> v)
+    {
+        if (v.Count < 2) return null;
+        var mean = v.Average();
+        return Math.Round(Math.Sqrt(v.Sum(x => (x - mean) * (x - mean)) / (v.Count - 1)), 1);
+    }
+}
