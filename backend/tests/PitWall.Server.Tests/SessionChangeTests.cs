@@ -48,5 +48,23 @@ public sealed class SessionChangeTests
         Assert.Equal(frames, hub.Frames(ended.SessionUid).Count);
         Assert.Empty(hub.Frames());
         Assert.Null(hub.Field("unknown"));
+
+        // The dashboard can fetch the previous session's laps and last snapshot to export it.
+        var previous = hub.PreviousSession();
+        Assert.NotNull(previous);
+        Assert.Equal(ended.SessionUid, previous.Laps.SessionUid);
+        Assert.Equal(ended.SessionUid, previous.Held.Session?.Uid);
+        Assert.NotNull(previous.Held.Player);
+        Assert.NotEmpty(previous.Laps.Laps);
+        Assert.NotEmpty(previous.Laps.DriverBests);
+    }
+
+    [Fact]
+    public void There_is_no_previous_session_before_the_first_one_ends()
+    {
+        var hub = Hub();
+        Drive(hub, new RaceSimulator(new Random(1)), seconds: 5);
+
+        Assert.Null(hub.PreviousSession());
     }
 }

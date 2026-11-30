@@ -18,7 +18,14 @@ public abstract record ServerMessage;
 /// to. After a session ends the live snapshot has neither, so a dashboard that connects
 /// then still has something to show and export.
 /// </param>
-public sealed record HistoryMessage(LapHistory Laps, Snapshot? Held = null) : ServerMessage;
+/// <param name="Previous">The session before this one, while its laps can still be exported.</param>
+public sealed record HistoryMessage(LapHistory Laps, Snapshot? Held = null, PreviousSessionInfo? Previous = null) : ServerMessage;
+
+/// <summary>What the dashboard needs to offer the previous session for export.</summary>
+public sealed record PreviousSessionInfo(string SessionUid, int TrackId, int SessionType, int Laps);
+
+/// <summary>The previous session's laps and its last full snapshot (GET /api/session/previous).</summary>
+public sealed record PreviousSession(LapHistory Laps, Snapshot Held);
 
 /// <summary>The live snapshot plus what changed in the lap history, ~30 times a second.</summary>
 public sealed record TickMessage(Snapshot Snapshot, LapDelta Laps) : ServerMessage;
@@ -27,6 +34,7 @@ public sealed record TickMessage(Snapshot Snapshot, LapDelta Laps) : ServerMessa
 [JsonSerializable(typeof(ServerMessage))]
 [JsonSerializable(typeof(Lap))]
 [JsonSerializable(typeof(SessionField))]
+[JsonSerializable(typeof(PreviousSession))]
 internal sealed partial class ServerMessageJsonContext : JsonSerializerContext
 {
     public static byte[] Serialize(ServerMessage message) => JsonSerializer.SerializeToUtf8Bytes(message, Default.ServerMessage);

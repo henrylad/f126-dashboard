@@ -3,7 +3,7 @@ import type { CarRow, PlayerDetail, SessionField, SetupInfo, Snapshot } from '..
 import { LapView } from '../laps/lapView.ts';
 import type { LapWheelStats } from '../laps/lapMath.ts';
 import { lap, sample } from '../laps/testLaps.ts';
-import { fetchSessionExport, sessionExport } from './sessionExport.ts';
+import { fetchPreviousSessionExport, fetchSessionExport, sessionExport } from './sessionExport.ts';
 import { unzip } from './testZip.ts';
 
 const setup = { frontWing: 28, rearWing: 24, brakeBias: 55, tyresPressure: [21.2, 21.2, 23.1, 23.1] } as unknown as SetupInfo;
@@ -217,5 +217,32 @@ describe('fetchSessionExport', () => {
     const files = Object.keys(unzip((await fetchSessionExport(snap, store, other)).data));
     expect(files).not.toContain('field_laps.csv');
     expect(files).not.toContain('frames.csv');
+  });
+});
+
+describe('fetchPreviousSessionExport', () => {
+  const reply = (body: unknown, ok = true) => Promise.resolve({ ok, json: () => Promise.resolve(body), text: () => Promise.resolve(body) } as Response);
+
+  it('exports the previous session from what the server still holds', async () => {
+    const { snap, store, field } = fixture();
+    const laps = { sessionUid: 's1', playerIdx: 0, playerBestLapId: store.bestLap?.id ?? null, laps: store.laps, driverBests: store.driverBests(),
+      outline: [], minis: [], lastMinis: [], current: [], savedLaps: [] };
+    const asked: string[] = [];
+    const get = ((url: string) => {
+      asked.push(url);
+      return reply(url.endsWith('/previous') ? { laps, held: snap } : url.includes('/field') ? field : 'lap\nL4\n');
+    }) as typeof fetch;
+
+    const out = await fetchPreviousSessionExport(get, new Date('2026-11-27T10:00:00Z'));
+
+    expect(out!.name).toBe('pitwall-madrid-2026-11-27_10-00.zip');
+    const files = unzip(out!.data);
+    expect(rows(files['laps.csv']).map((r) => r.lap)).toEqual(['L4', 'NOR L9']);
+    expect(files['frames.csv']).toBe('lap\nL4\n');
+    expect(asked).toContain('/api/session/frames.csv?session=s1');
+  });
+
+  it('gives nothing once the server no longer has it', async () => {
+    expect(await fetchPreviousSessionExport((() => reply(null, false)) as typeof fetch)).toBeNull();
   });
 });

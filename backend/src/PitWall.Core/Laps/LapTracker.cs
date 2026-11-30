@@ -57,7 +57,7 @@ public sealed class LapTracker
     private readonly MiniSectorTimer _minis = new();
     private LapArchive _archive;
     /// <summary>Your laps of the session before this one, kept for its export.</summary>
-    private (string Uid, LapArchive Archive)? _previous;
+    private (string Uid, LapArchive Archive, int PlayerIdx)? _previous;
     private int _deltaPlayerIdx = -1;
     /// <summary>Set once the player arrives frame by frame; snapshots then skip the player.</summary>
     private bool _playerByFrame;
@@ -120,6 +120,21 @@ public sealed class LapTracker
     /// Your laps with their full-rate frames, oldest first, of this session or of the
     /// previous one; empty for any other session.
     /// </summary>
+    /// <summary>The previous session's laps as a history, for exporting it; null when there is none.</summary>
+    public LapHistory? PreviousHistory() => _previous is not { } p ? null : new LapHistory
+    {
+        SessionUid = p.Uid,
+        PlayerIdx = p.PlayerIdx,
+        PlayerBestLapId = p.Archive.Best(p.PlayerIdx)?.Id,
+        Laps = [.. p.Archive.Laps],
+        DriverBests = p.Archive.Bests(exceptCarIdx: p.PlayerIdx),
+        // Live-only parts of a history: the map, the minis and the lap in progress.
+        Outline = [],
+        Minis = [],
+        LastMinis = [],
+        Current = [],
+    };
+
     public IReadOnlyList<(Lap Lap, IReadOnlyList<FrameSample> Frames)> FramesOf(string sessionUid)
     {
         var archive = sessionUid == SessionUid ? _archive : _previous is { } p && p.Uid == sessionUid ? p.Archive : null;
@@ -180,13 +195,14 @@ public sealed class LapTracker
 
     private void Reset(string uid)
     {
+        var playerIdx = PlayerIdx;
         Generation++;
         PlayerIdx = -1;
         _playerByFrame = false;
         _outline.Clear();
         _minis.Clear();
         // A session you drove in stays available until the next such session replaces it.
-        if (_archive.Laps.Count > 0) _previous = (SessionUid, _archive);
+        if (_archive.Laps.Count > 0) _previous = (SessionUid, _archive, playerIdx);
         _archive = new LapArchive(_minis);
         SessionUid = uid;
     }

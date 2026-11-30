@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Snapshot } from '../../api/types.ts';
-import type { PastSession } from '../../api/useTelemetry.ts';
+import type { PreviousSessionInfo, Snapshot } from '../../api/types.ts';
 import type { LapView } from '../../laps/lapView.ts';
 import { savedDate, theoreticalBest, type Lap } from '../../laps/lapMath.ts';
 import { hasTelemetry, verdict as findVerdict } from '../../laps/lossZones.ts';
@@ -15,9 +14,19 @@ import { LineCompare } from './LineCompare.tsx';
 import { EnergyCompare } from './EnergyCompare.tsx';
 import { LapTable } from './LapTable.tsx';
 import { download } from '../../lib/csv.ts';
-import { fetchSessionExport } from '../../lib/sessionExport.ts';
+import { fetchPreviousSessionExport, fetchSessionExport } from '../../lib/sessionExport.ts';
 
 const byTime = (a: Lap, b: Lap) => a.timeMs - b.timeMs;
+
+/** E.g. "Madrid · Qualifying 3 · 12 laps". */
+const previousLabel = (p: PreviousSessionInfo) =>
+  `${trackName(p.trackId)} · ${SESSION_TYPES[p.sessionType] ?? 'session'} · ${p.laps} ${p.laps === 1 ? 'lap' : 'laps'}`;
+
+async function exportPrevious() {
+  const f = await fetchPreviousSessionExport();
+  if (f) download(f.name, f.data, 'application/zip');
+  else alert('The previous session is no longer available on the server.');
+}
 const usable = (l: Lap) => l.kind === 'timed' && hasTelemetry(l);
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -61,7 +70,7 @@ function useEasedRange(target: Range): Range {
 }
 
 /** @param previous The session before this one, while it can still be exported. */
-export function LapAnalysis({ snap, store, previous }: { snap: Snapshot; store: LapView; previous?: PastSession | null }) {
+export function LapAnalysis({ snap, store, previous }: { snap: Snapshot; store: LapView; previous?: PreviousSessionInfo | null }) {
   const session = snap.session!;
   const len = session.trackLength || 1;
   const laps = store.laps;
@@ -164,7 +173,7 @@ export function LapAnalysis({ snap, store, previous }: { snap: Snapshot; store: 
         <p className="dim">Other drivers' fastest laps appear as soon as they set one.</p>
         {previous && (
           <p>
-            <button className="btn primary" onClick={async () => { const f = await fetchSessionExport(previous.snap, previous.store); download(f.name, f.data, 'application/zip'); }}>
+            <button className="btn primary" onClick={exportPrevious} title={`Download ${previousLabel(previous)}`}>
               Export previous session (ZIP)
             </button>
           </p>
@@ -221,8 +230,8 @@ export function LapAnalysis({ snap, store, previous }: { snap: Snapshot; store: 
         <section className="a-section" aria-labelledby="h-data">
           <LapTable headingId="h-data" laps={laps} driverLaps={driverLaps} savedLaps={savedLaps} labelOf={labelOf}
             onExportSession={async () => { const f = await fetchSessionExport(snap, store); download(f.name, f.data, 'application/zip'); }}
-            onExportPrevious={previous ? async () => { const f = await fetchSessionExport(previous.snap, previous.store); download(f.name, f.data, 'application/zip'); } : null}
-            previousLabel={previous?.snap.session ? `${trackName(previous.snap.session.trackId)} · ${SESSION_TYPES[previous.snap.session.sessionType] ?? 'session'}` : null}
+            onExportPrevious={previous ? exportPrevious : null}
+            previousLabel={previous ? previousLabel(previous) : null}
             ownerOf={ownerOf} bests={bests}
             refLap={refLap} compared={compared} colourOf={(id) => { const s = selected.find((x) => x.id === id); return s ? colourOfLap(id, s.slot) : null; }} />
         </section>

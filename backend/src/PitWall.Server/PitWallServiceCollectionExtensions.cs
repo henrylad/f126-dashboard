@@ -65,6 +65,11 @@ public static class PitWallServiceCollectionExtensions
             hub.Field(session) is { } field
                 ? Results.Json(field, ServerMessageJsonContext.Default.SessionField)
                 : Results.NotFound());
+        // The session before this one: its laps and last snapshot, so the dashboard can export it.
+        group.MapGet("/previous", (TelemetryHub hub) =>
+            hub.PreviousSession() is { } previous
+                ? Results.Json(previous, ServerMessageJsonContext.Default.PreviousSession)
+                : Results.NotFound());
         // Your laps at the game's full rate (?session=<uid> for the previous session);
         // can be tens of megabytes, so it streams.
         group.MapGet("/frames.csv", async (HttpContext context, TelemetryHub hub, string? session) =>

@@ -23,6 +23,8 @@ public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider 
     private IReadOnlyList<Lap> _saved = [];
     /// <summary>The last snapshot with a session and your car, of the lap history's session.</summary>
     private Snapshot? _held;
+    /// <summary>The same for the previous session, while the lap tracker still has its laps.</summary>
+    private Snapshot? _previousHeld;
 
     public void Ingest(ReadOnlySpan<byte> packet)
     {
@@ -40,15 +42,21 @@ public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider 
         {
             var snapshot = _aggregator.Snapshot();
             _laps.Update(snapshot);
+            var heldUid = _held?.Session?.Uid;
+            if (heldUid is not null && heldUid != _laps.SessionUid)
+            {
+                // The lap history moved on to a new session: the held one is now the previous session.
+                if (heldUid == _laps.PreviousSessionUid) _previousHeld = _held;
+                _held = null;
+            }
             if (snapshot.Session is { } live && snapshot.Player is not null && live.Uid == _laps.SessionUid) _held = snapshot;
-            else if (_held?.Session?.Uid != _laps.SessionUid) _held = null;
             if (_laps.Generation != _sentGeneration)
             {
                 // New session: everyone starts over from a fresh history.
                 _sentGeneration = _laps.Generation;
                 _saved = snapshot.Session is { } s ? library.Fastest(s) : [];
                 if (_saved.Count > 0) logger.SavedLapsLoaded(_saved.Count, snapshot.Session!.TrackId);
-                if (_clients.Count > 0) Broadcast(new HistoryMessage(History(), _held));
+                if (_clients.Count > 0) Broadcast(HistoryMessage());
             }
             // Always taken, so pending changes don't pile up while nobody is watching.
             var delta = _laps.TakeDelta();
@@ -87,7 +95,7 @@ public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider 
         int open;
         lock (_gate)
         {
-            client.TrySend(ServerMessageJsonContext.Serialize(new HistoryMessage(History(), _held)));
+            client.TrySend(ServerMessageJsonContext.Serialize(HistoryMessage()));
             _clients.Add(client);
             open = _clients.Count;
         }
@@ -107,6 +115,23 @@ public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider 
     }
 
     private LapHistory History() => _laps.History() with { SavedLaps = _saved };
+
+    private HistoryMessage HistoryMessage()
+    {
+        var previous = PreviousSessionLocked();
+        return new HistoryMessage(History(), _held, previous is { Held.Session: { } s } p
+            ? new PreviousSessionInfo(p.Laps.SessionUid, s.TrackId, s.SessionType, p.Laps.Laps.Count)
+            : null);
+    }
+
+    /// <summary>The previous session's laps and last full snapshot, for exporting it; null when there is none.</summary>
+    public PreviousSession? PreviousSession()
+    {
+        lock (_gate) return PreviousSessionLocked();
+    }
+
+    private PreviousSession? PreviousSessionLocked() =>
+        _laps.PreviousHistory() is { } h && _previousHeld is { } held && held.Session?.Uid == h.SessionUid ? new PreviousSession(h, held) : null;
 
     private void Broadcast(ServerMessage message)
     {

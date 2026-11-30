@@ -426,9 +426,18 @@ export interface SessionField {
   events: LoggedEvent[];
 }
 
+/** The session before the current one, as the history message announces it. */
+export interface PreviousSessionInfo { sessionUid: string; trackId: number; sessionType: number; laps: number }
+
+/** GET /api/session/previous: the previous session's laps and its last full snapshot. */
+export interface PreviousSession { laps: LapHistory; held: Snapshot }
+
 // --- WebSocket messages (PitWall.Server.Realtime.ServerMessage) ---
 
 export type ServerMessage =
-  /** held: the last full snapshot of the history's session, which may have ended. */
-  | { type: 'history'; laps: LapHistory; held?: Snapshot | null }
+  /**
+   * held: the last full snapshot of the history's session, which may have ended.
+   * previous: the session before it, while it can still be exported.
+   */
+  | { type: 'history'; laps: LapHistory; held?: Snapshot | null; previous?: PreviousSessionInfo | null }
   | { type: 'tick'; snapshot: Snapshot; laps: LapDelta };

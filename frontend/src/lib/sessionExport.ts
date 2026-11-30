@@ -1,8 +1,8 @@
 // Everything the dashboard knows about the current session, as a ZIP of CSV files:
 // session facts, one row per lap, every sample, speed traps and tyre sets.
-import type { CarHistory, ClassificationRow, LoggedEvent, SessionField, SetupInfo, Snapshot, TyreStint } from '../api/types.ts';
+import type { CarHistory, ClassificationRow, LoggedEvent, PreviousSession, SessionField, SetupInfo, Snapshot, TyreStint } from '../api/types.ts';
 import type { Lap, LapWheelStats } from '../laps/lapMath.ts';
-import type { LapView } from '../laps/lapView.ts';
+import { LapView } from '../laps/lapView.ts';
 import { LAP_EXTRA_HEADER, SAMPLE_EXTRA_HEADER, lapExtra, sampleExtra, toCsv, type Cell } from './csv.ts';
 import { code } from './format.ts';
 import { ACTUAL_TO_LABEL, SESSION_TYPES, WEATHER, team, trackName } from './meta.ts';
@@ -158,6 +158,16 @@ export async function fetchSessionExport(snap: Snapshot, store: LapView, get: ty
   const sameSession = field && field.sessionUid === store.sessionUid;
   const { name, files } = sessionFiles(snap, store, now, sameSession ? field : null, sameSession ? frames : null);
   return { name, data: await zipDeflated(files, now) };
+}
+
+/** Exports the session before the current one, which only the server still holds. Null when it has gone. */
+export async function fetchPreviousSessionExport(get: typeof fetch = fetch, now = new Date()) {
+  const r = await get('/api/session/previous');
+  if (!r.ok) return null;
+  const previous = (await r.json()) as PreviousSession;
+  const store = new LapView();
+  store.loadHistory(previous.laps);
+  return fetchSessionExport(previous.held, store, get, now);
 }
 
 /**
