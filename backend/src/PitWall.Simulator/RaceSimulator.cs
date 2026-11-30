@@ -243,11 +243,13 @@ public sealed class RaceSimulator
         var dz = _track.Z[q] - _track.Z[i];
         var len = Math.Sqrt(dx * dx + dz * dz) is var l && l > 0 ? l : 1;
         double fx = dx / len, fz = dz / len;
+        // Between two track points, so the position moves smoothly rather than in 5 m steps.
+        var along = (c.Dist % SimTrack.Step + SimTrack.Step) % SimTrack.Step / SimTrack.Step;
         const double g = 9.81;
         return new CarMotionData
         {
-            WorldPositionX = (float)(_track.X[i] - fz * lane),
-            WorldPositionZ = (float)(_track.Z[i] + fx * lane),
+            WorldPositionX = (float)(_track.X[i] + dx * along - fz * lane),
+            WorldPositionZ = (float)(_track.Z[i] + dz * along + fx * lane),
             WorldVelocityX = (float)(fx * c.Speed),
             WorldVelocityZ = (float)(fz * c.Speed),
             WorldForwardDirX = Quantise(fx, PacketFormat.DirectionScale),
