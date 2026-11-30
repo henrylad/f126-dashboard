@@ -111,13 +111,17 @@ public static class CornerMeasure
     /// <summary>Lateral G above which a point counts as cornering for the balance figures.</summary>
     private const double CorneringG = 1.0;
 
+    /// <summary>How far before the reference lap's entry to look for a lap's braking and lift point, m.</summary>
+    public const double ApproachSearchM = 200;
+
     /// <summary>Measures one lap through one corner; null when the lap doesn't cover the corner.</summary>
     public static CornerMetrics? Measure(Corner c, IReadOnlyList<TracePoint> lap)
     {
         if (lap.Count < 2 || lap[0].D > c.EntryM || lap[^1].D < c.ExitM) return null;
         IEnumerable<TracePoint> Between(double from, double to) => lap.Where(p => p.D >= from && p.D <= to);
 
-        var approach = Between(c.FromM, c.ApexM + 30).ToList();
+        // Only the approach to this corner: a dab of the brake far up the straight is not its braking point.
+        var approach = Between(Math.Max(c.FromM, c.EntryM - ApproachSearchM), c.ApexM + 30).ToList();
         double? brakeM = approach.FirstOrDefault(p => p.Brake > 0.1) is { D: var bd } bp && bp.Brake > 0.1 ? bd : null;
         double? liftM = approach.FirstOrDefault(p => p.Throttle < 0.9) is { D: var ld } lp && lp.Throttle < 0.9 ? ld : null;
         var brakePeak = approach.Count > 0 ? approach.Max(p => p.Brake) : 0;

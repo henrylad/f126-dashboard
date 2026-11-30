@@ -68,6 +68,17 @@ public class CornerTests
     }
 
     [Fact]
+    public void Ignores_a_dab_of_the_brake_far_up_the_straight()
+    {
+        var corner = CornerFinder.Find(Lap(), 3000)[0];
+        var lap = Lap().Select(p => p.D is >= 100 and <= 110 ? p with { Brake = 0.15, Throttle = 0.8 } : p).ToList();
+
+        var m = CornerMeasure.Measure(corner, lap)!;
+
+        Assert.Equal((650, 650), (m.BrakeM!.Value, m.LiftM!.Value));
+    }
+
+    [Fact]
     public void Says_when_a_corner_was_only_a_lift()
     {
         var corners = CornerFinder.Find(Lap(), 3000);
