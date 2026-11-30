@@ -105,16 +105,19 @@ public sealed class LapTracker
         if (frame.Session.Uid != SessionUid) Reset(frame.Session.Uid);
         _playerByFrame = true;
         PlayerIdx = frame.Car.Idx;
-        Record(frame.Car, frame.Session, frame.Setup);
+        Record(frame.Car, frame.Session, frame.Setup, frame.Detail);
     }
 
-    private void Record(CarRow car, SessionInfo session, SetupInfo? setup)
+    /// <summary>Full-rate frames of one of your laps; null when the lap was not recorded by frame or is too old.</summary>
+    public IReadOnlyList<FrameSample>? Detail(int lapId) => _archive.Detail(lapId);
+
+    private void Record(CarRow car, SessionInfo session, SetupInfo? setup, FrameSample? detail = null)
     {
         double trackLength = session.TrackLength > 0 ? session.TrackLength : 1;
         // Order matters: archiving a lap reads the mini sectors the timer just closed.
         _minis.Update(car, trackLength);
         _outline.Learn(car, trackLength);
-        _archive.Record(car, session, setup);
+        _archive.Record(car, session, setup, detail);
     }
 
     public LapHistory History() => new()

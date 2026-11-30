@@ -11,6 +11,12 @@ internal sealed class LapArchive(MiniSectorTimer minis)
     /// <summary>Oldest laps are dropped beyond this (the best lap is always kept).</summary>
     private const int MaxLaps = 150;
 
+    /// <summary>
+    /// Full-rate frames are kept for this many of your latest laps (plus the best), about
+    /// 1 MB each at 60 Hz. Older laps keep their thinned trace only.
+    /// </summary>
+    public const int MaxDetailLaps = 40;
+
     /// <summary>What happened during a car's current lap, to classify it when it ends.</summary>
     private sealed class LapFlags(bool fromLine)
     {
@@ -24,6 +30,8 @@ internal sealed class LapArchive(MiniSectorTimer minis)
     {
         public LapPosition? Prev;
         public List<Sample> Current = [];
+        /// <summary>Full-rate frames of the current lap; only filled for the player.</summary>
+        public List<FrameSample> Detail = [];
         /// <summary>Lowest index of <see cref="Current"/> changed since the last delta.</summary>
         public int CurrentChangedFrom;
         public LapFlags Flags = new(fromLine: false);
@@ -39,6 +47,7 @@ internal sealed class LapArchive(MiniSectorTimer minis)
 
     private readonly Dictionary<int, CarRecorder> _recorders = [];
     private readonly List<Lap> _laps = [];
+    private readonly Dictionary<int, FrameSample[]> _details = [];
     private int _lapSeq;
 
     private readonly List<Lap> _addedLaps = [];
@@ -49,6 +58,9 @@ internal sealed class LapArchive(MiniSectorTimer minis)
     public IReadOnlyList<Lap> Laps => _laps;
 
     public IReadOnlyList<Sample> Current(int carIdx) => _recorders.TryGetValue(carIdx, out var r) ? r.Current : NoSamples;
+
+    /// <summary>Full-rate frames of one of your laps, or null when they were not kept.</summary>
+    public IReadOnlyList<FrameSample>? Detail(int lapId) => _details.GetValueOrDefault(lapId);
 
     public Lap? Best(int carIdx) => _recorders.TryGetValue(carIdx, out var r) ? r.Best : null;
 
@@ -62,6 +74,7 @@ internal sealed class LapArchive(MiniSectorTimer minis)
     {
         _recorders.Clear();
         _laps.Clear();
+        _details.Clear();
         _lapSeq = 0;
         _addedLaps.Clear();
         _removedLapIds.Clear();
@@ -69,7 +82,8 @@ internal sealed class LapArchive(MiniSectorTimer minis)
     }
 
     /// <param name="setup">The player's current setup; null for other cars.</param>
-    public void Record(CarRow car, SessionInfo session, SetupInfo? setup = null)
+    /// <param name="detail">The player's full frame, when recording by frame.</param>
+    public void Record(CarRow car, SessionInfo session, SetupInfo? setup = null, FrameSample? detail = null)
     {
         if (!_recorders.TryGetValue(car.Idx, out var r)) _recorders[car.Idx] = r = new CarRecorder();
 
@@ -79,6 +93,7 @@ internal sealed class LapArchive(MiniSectorTimer minis)
         {
             if (prev is { } last && r.Current.Count > 20) Archive(r, last, car, session);
             r.Current = [];
+            r.Detail = [];
             r.CurrentChangedFrom = 0;
             // A lap only counts if we saw it start at the line.
             r.Flags = new LapFlags(fromLine: prev is not null);
@@ -105,6 +120,8 @@ internal sealed class LapArchive(MiniSectorTimer minis)
             // Flashback / rewind: drop samples past the new position.
             var keep = r.Current.FindLastIndex(s => s.D <= car.LapDistance) + 1;
             r.Current.RemoveRange(keep, r.Current.Count - keep);
+            var keepDetail = r.Detail.FindLastIndex(f => f.D <= car.LapDistance) + 1;
+            r.Detail.RemoveRange(keepDetail, r.Detail.Count - keepDetail);
             r.CurrentChangedFrom = Math.Min(r.CurrentChangedFrom, keep);
             r.Flags.Flashback = true;
             lastSample = keep > 0 ? r.Current[^1] : null;
@@ -116,6 +133,7 @@ internal sealed class LapArchive(MiniSectorTimer minis)
                 car.Position, car.IntervalMs, car.AheadM, car.X, car.Y, car.Z,
                 car.OvertakeActive, car.AeroMode));
         }
+        if (detail is { } frame && (r.Detail.Count == 0 || frame.D > r.Detail[^1].D)) r.Detail.Add(frame);
     }
 
     private void Archive(CarRecorder r, LapPosition prev, CarRow car, SessionInfo session)
@@ -166,11 +184,18 @@ internal sealed class LapArchive(MiniSectorTimer minis)
 
         _laps.Add(lap);
         _addedLaps.Add(lap);
+        if (r.Detail.Count > 0) _details[lap.Id] = [.. r.Detail];
         if (_laps.Count > MaxLaps)
         {
             var drop = _laps.FindIndex(l => l.Id != r.Best?.Id);
             _removedLapIds.Add(_laps[drop].Id);
+            _details.Remove(_laps[drop].Id);
             _laps.RemoveAt(drop);
+        }
+        if (_details.Count > MaxDetailLaps)
+        {
+            var oldest = _details.Keys.Where(id => id != r.Best?.Id).Min();
+            _details.Remove(oldest);
         }
     }
 

@@ -143,6 +143,22 @@ public class SimulatedRaceTests
     }
 
     [Fact]
+    public void Player_laps_keep_every_frame_and_others_keep_none()
+    {
+        var (_, laps) = Run(seconds: 200);
+        var best = laps.PlayerBestLap!;
+        var frames = laps.Detail(best.Id);
+
+        Assert.NotNull(frames);
+        // One frame per tick over the whole lap.
+        Assert.InRange(frames.Count, best.TimeMs / 1000 * RaceSimulator.TickHz - 5, best.TimeMs / 1000 * RaceSimulator.TickHz + 5);
+        Assert.True(frames.Count > best.Samples.Count * 1.5);
+        Assert.True(frames.Zip(frames.Skip(1)).All(p => p.Second.D > p.First.D));
+        Assert.Null(laps.Detail(laps.DriverBests()[0].Id));
+        Assert.Null(Run(seconds: 200, byFrame: false).Laps.Detail(best.Id));
+    }
+
+    [Fact]
     public void Player_laps_keep_their_setup_and_the_speed_trap_lands_on_its_lap()
     {
         var (state, laps) = Run(seconds: 200);
