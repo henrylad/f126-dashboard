@@ -14,8 +14,8 @@ docker compose up -d --build
 
 1. Open **<http://localhost:5173>** (from another device: `http://<this PC's IP>:5173`).
 2. In F1 25 go to **Settings → Telemetry Settings** and set *UDP Telemetry* **On**,
-   *UDP Format* **2026**, *UDP IP Address* to this PC's LAN IP and *UDP Port* **20777**
-   ([all settings](#game-settings)).
+   *UDP Format* **2026**, *UDP Send Rate* **60 Hz**, *UDP IP Address* to this PC's LAN IP
+   and *UDP Port* **20777** ([all settings](#game-settings)).
 3. Drive. The dashboard fills in as soon as the first packets arrive.
 
 | | |
@@ -52,11 +52,24 @@ The UDP parser is written from scratch (`backend/src/PitWall.Telemetry`) for
   under the live traces, and any time window exports as CSV.
 - **Lap analysis**: compare any of your laps with each other, with other drivers' fastest
   laps and with your fastest laps on the track from earlier sessions; it leads with the loss
-  zones (where, how much, and why) and zooms every chart to them. Compared laps export as CSV
-  (every sample, including steering, RPM, G-forces and wheel slip), and so does the lap table.
-  **Export session (ZIP)** downloads everything from the current session in one click: every
-  lap with all samples, sectors and mini sectors, stats, speed traps, the setup each lap was
-  driven with, your tyre sets and the session conditions, with a README describing each column.
+  zones (where, how much, and why) and zooms every chart to them. The **racing line** of each
+  lap is drawn from above, and zoomed into a corner it says how far inside or outside the
+  reference each lap was at the apex. The lap table flags laps that don't compare fairly
+  (traffic, safety car, track-limit warnings, flashbacks). Compared laps export as CSV (every
+  sample, including steering, RPM, G-forces, wheel slip, position, gaps and world position),
+  and so does the lap table.
+  **Export session (ZIP)** downloads everything from the current session in one click, with a
+  README describing each column:
+  - every lap with all samples, sectors and mini sectors, stats, speed traps and the setup it
+    was driven with, plus how clean it was (traffic, positions, safety car, warnings);
+  - **your laps at the game's full rate** (`frames.csv`, every frame at 60 Hz) with every
+    wheel: slip, tyre surface and carcass temperatures, pressures, brake temperatures,
+    suspension, loads, surface (kerbs) and ride height; and a per-wheel summary per lap;
+  - energy per mini sector, every lift-and-coast stretch and every Boost / overtake switch;
+  - **every lap of every car** with their tyre stints, the final classification, and every
+    race-control event (safety car, VSC, penalties, track-limit warnings, overtakes,
+    collisions, flashbacks) with where it happened;
+  - your tyre sets and the session conditions.
 - A **lap library**: every clean timed lap is kept in a SQLite file (`data/pitwall.db`), so
   the next session on the same track can be measured against your all-time best.
 - An **analysis prompt** for Claude ([docs/analysis-prompt.md](docs/analysis-prompt.md)):
@@ -111,7 +124,7 @@ In F1 25: **Settings → Telemetry Settings**
 | UDP Format | **2026** (older saves default to 2025 — the dashboard warns you) |
 | UDP IP Address | IP of the machine running this dashboard |
 | UDP Port | 20777 |
-| UDP Send Rate | 30 Hz or 60 Hz |
+| UDP Send Rate | **60 Hz** (your car is recorded at every frame; 60 Hz is about one sample every 1.5 m at 300 km/h) |
 | Your Telemetry | Public (needed to see other cars' ERS/tyres online) |
 
 If the game runs on another machine (PS5, Xbox, a Windows PC) open the port — on Fedora:
@@ -135,13 +148,18 @@ dotnet run -- --sim --save-laps        # the simulator keeps none unless asked
 The simulator never writes to the lap library by default, so its laps can't mix with
 your real ones.
 
+The session export also uses two endpoints you can call yourself: `GET /api/session/field`
+(every car's laps and stints, the final classification and the event log as JSON) and
+`GET /api/session/frames.csv` (your laps at full rate). Full-rate frames are kept in memory
+for your latest 40 laps plus your best (about 1 MB per lap at 60 Hz).
+
 ## Layout
 
 ```
 backend/src/PitWall.Telemetry   2026 packet layouts + little-endian codec
 backend/src/PitWall.Core        folds packets into a Snapshot; lap archive, mini sectors
 backend/src/PitWall.Simulator   synthetic race that emits real 2026 binary packets
-backend/src/PitWall.Server      UDP / sim / replay → WebSocket (30 Hz), lap library, serves the dashboard
+backend/src/PitWall.Server      UDP / sim / replay → WebSocket (30 Hz), lap library, export API, serves the dashboard
 backend/tests                   packet sizes vs the spec, round-trips, lap tracking
 frontend/                       React dashboard (Vite)
 ```
@@ -159,6 +177,10 @@ buffer and CSV export; `npm run typecheck` checks the rest.
 - Extended motion (packet 13), car setups (packet 5) and tyre sets (packet 12) follow the
   published layouts but haven't been checked against a real capture yet. Suspension travel
   and velocity are shown in the game's own units.
+- The final classification (packet 8) follows the 2026 layout of a reference parser (46 bytes
+  per car, 24 cars) and hasn't been checked against a real capture yet.
+- The distance to the car ahead on track is measured along lap distance, so a car in the pit
+  lane right next to the track never counts, and cars side by side read as 0 m apart.
 
 ## License
 
