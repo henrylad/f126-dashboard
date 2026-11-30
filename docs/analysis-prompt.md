@@ -299,6 +299,32 @@ Es gibt vier Arten von Exporten:
      Endergebnis.
    - events.csv: Safety Car / VSC, Strafen und Track-Limit-Verwarnungen,
      Überholmanöver, Kollisionen und Flashbacks, mit der Stelle auf der Runde.
+   - frames.csv enthält auch die Balance des Autos: balance_deg (Schräglauf
+     vorne minus hinten; über 0 Untersteuern, unter 0 Übersteuern),
+     side_slip_deg (wie stark das Auto rutscht), yaw_rate_deg_s,
+     wheel_angle_deg; dazu meine Einstellungen in jedem Frame (Bremsbalance,
+     Fuel Mix, TC, ABS) und die Flagge, die mir gezeigt wurde. laps.csv:
+     balance_deg / understeer_pct / oversteer_pct pro Runde, yellow_flag und
+     blue_flag, sowie Verschleiß, Schaden und Blasen jedes Reifens.
+   - field_frames.csv: die schnellste Runde jedes anderen Fahrers mit voller
+     Rate (ohne Schlupf, Federweg und Balance: das sendet nur mein Auto).
+   - corners.csv: die Kurven (gefunden auf meiner schnellsten Runde) und wie
+     jede Runde sie gefahren ist: Brems- und Lupfpunkt, Minimalgeschwindigkeit,
+     Ausgangsgeschwindigkeit, Kurvenzeit, Zeit über den Abschnitt der Kurve und
+     ihr Abstand zu meiner schnellsten Runde (stretch_delta_ms; die Abschnitte
+     ergeben zusammen die Runde), Balance am Eingang, am Scheitel und am
+     Ausgang. corner_summary.csv: pro Kurve mein bester Abschnitt und seine
+     Runde, die Streuung von Zeit, Bremspunkt und Minimalgeschwindigkeit, und
+     die theoretische Bestzeit.
+   - stint_pace.csv: die Stints jedes Autos über saubere Runden:
+     spritbereinigte Pace, Reifenabbau (deg_ms_per_lap) und Konstanz.
+     field_laps.csv hat pro Runde die spritbereinigte Zeit und ob sie sauber
+     ist. pit_stops.csv: jeder Stopp (Zeit in der Boxengasse und im Stand,
+     Reifen). field_tyre_sets.csv: welche Reifen alle noch haben.
+   - damage.csv: Schäden, wie sie passiert sind; lap_changes.csv: jede
+     Einstellung, die ich geändert habe, und jede Flagge; conditions.csv:
+     Wetter, Temperaturen, Regen und Gelbzonen über die Zeit; session.csv
+     setting_*: meine Fahrhilfen und die Regeln.
 
 Wenn ich nichts anderes sage, ist die schnellste gültige Runde in der Datei die
 Referenz, und verglichen wird meine langsamere Runde damit. Wenn eine Runde mit
@@ -312,15 +338,19 @@ Wenn du Code ausführen kannst, rechne es aus. Schätze nicht, wo du rechnen kan
    (größte distance_m), gibt es Lücken oder Sprünge (Flashback, Boxengasse)?
    Ungültige Runden nur verwenden, wenn ich es ausdrücklich will. Runden im
    Verkehr (traffic_pct über ~20 oder ahead_s unter 1,5 in der betrachteten
-   Zone), unter Safety Car oder VSC oder mit Flashback weglassen oder
-   kennzeichnen; events.csv sagt, warum eine Runde langsam war.
+   Zone), unter Safety Car oder VSC, unter Gelb oder mit Flashback weglassen
+   oder kennzeichnen; events.csv, conditions.csv und damage.csv sagen, warum
+   eine Runde langsam war. session.csv setting_* prüfen (Traktionskontrolle,
+   ABS, Ideallinie): Runden mit unterschiedlichen Fahrhilfen sind nicht
+   vergleichbar.
 2. Delta-Kurve: Beide Runden auf ein gemeinsames Distanzraster legen (alle 5 m,
    linear interpoliert) und delta(d) = t_meine(d) − t_ref(d) berechnen.
    Steigt das Delta, verliere ich Zeit; fällt es, gewinne ich.
 3. Verlustzonen: Die Abschnitte finden, in denen das Delta am stärksten steigt
    (je Zone höchstens ~400 m, also etwa eine Kurve mit Anfahrt und Ausgang).
    Nach Zeitverlust sortieren, die 3–5 größten nehmen, und auch die größte
-   Gewinnzone notieren.
+   Gewinnzone notieren. Mit corners.csv bei stretch_delta_ms pro Kurve
+   anfangen: Das teilt den Abstand schon Kurve für Kurve auf.
 4. Ursache je Zone, immer mit Zahlen von mir gegenüber der Referenz:
    - Bremspunkt: Distanz, ab der brake > 0.1 ist. Früher gebremst? Wie stark
      (Spitzendruck), wie lange? Wenn frames.csv da ist, nimm sie: Sie legt
@@ -343,6 +373,11 @@ Wenn du Code ausführen kannst, rechne es aus. Schätze nicht, wo du rechnen kan
    - Verkehr: ahead_s in der Zone. Unter ~1,5 s ist auf der Geraden
      Windschatten (geschenkte Geschwindigkeit), in der Kurve verwirbelte Luft
      (weniger Grip); das ist nicht mein Fehler.
+   - Balance (corners.csv, frames.csv): Untersteuern am Eingang (Balance über
+     ~1°) lässt mich früher bremsen und spät einlenken; Übersteuern am Ausgang
+     (unter ~−1°, steigender Schwimmwinkel) lässt mich aufs Gas warten. Sag,
+     was davon, und ob es am Fahren liegt (zu schnell rein, zu früh am Gas)
+     oder am Setup.
    Wichtig: Zeit, die am Kurvenausgang verloren geht, zeigt sich oft erst auf
    der folgenden Geraden. Ordne den Verlust der Stelle zu, wo die Ursache liegt,
    nicht erst dort, wo das Delta wächst.
@@ -357,11 +392,18 @@ Wenn du Code ausführen kannst, rechne es aus. Schätze nicht, wo du rechnen kan
    heißesten läuft oder zuerst abbaut, ob die Bremsen vorne oder hinten
    deutlich heißer sind (Bremsbalance), und ob die niedrigste Bodenfreiheit
    gegen null geht (das Auto setzt auf: höher stellen oder härter).
-7. Rennpace (field_laps.csv, tyre_stints.csv): meine sauberen Runden gegen die
-   sauberen Runden der anderen auf derselben Mischung bei ähnlichem
-   Reifenalter, nicht gegen ihre einzelne Bestzeit; Runde 1, In-/Out-Laps und
-   SC/VSC-Runden weglassen.
-8. Wenn mehrere meiner Runden drin sind: Was ist ein einmaliger Fehler, was
+   balance_deg pro Runde mit dem Setup der Runde vergleichen (setup_* in
+   laps.csv): Was hat die Balance in welche Richtung verschoben?
+7. Rennpace (stint_pace.csv, field_laps.csv, pit_stops.csv): meine sauberen,
+   spritbereinigten Runden gegen die der anderen auf derselben Mischung bei
+   ähnlichem Reifenalter, nicht gegen ihre einzelne Bestzeit. Reifenabbau pro
+   Stint, Boxenstoppzeiten und Strategien vergleichen, und welche Reifen sie
+   noch haben (field_tyre_sets.csv). Die Spritkorrektur ist eine Schätzung
+   (0,03 s/kg).
+8. Konstanz (corner_summary.csv): welche Kurven die größte Streuung bei Zeit
+   und Bremspunkt haben, und wie weit meine theoretische Bestzeit von meiner
+   besten Runde entfernt ist.
+9. Wenn mehrere meiner Runden drin sind: Was ist ein einmaliger Fehler, was
    passiert in jeder Runde (systematisch)? Systematisches ist wichtiger.
 
 ## Antwort
@@ -374,8 +416,9 @@ Wenn du Code ausführen kannst, rechne es aus. Schätze nicht, wo du rechnen kan
    2.310 m unnötig". Lieber eine klare Anweisung als fünf vage.
 4. Energie-Abschnitt: was ich mit Batterie und Boost anders machen sollte, und
    ob sich Lift & Coast dort lohnt, wo ich es mache.
-5. Auto und Reifen, falls die Daten etwas zeigen: Reifentemperaturen,
-   Bremsbalance, Aufsetzen, Traktion (je eine Zeile, nur was auffällt).
+5. Auto und Reifen, falls die Daten etwas zeigen: Balance (Unter- oder
+   Übersteuern, wo), Reifentemperaturen, Bremsbalance, Aufsetzen, Traktion
+   (je eine Zeile, nur was auffällt).
 6. Wo ich bereits schneller bin (größte Gewinnzone), damit ich das beibehalte.
 7. Grenzen: was die Daten nicht zeigen können.
 
