@@ -1,4 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
+  <!--
+    The server usually shares the PC with the game, so it should stay out of its way.
+    ASP.NET defaults to the server garbage collector: a heap and a GC thread per core,
+    tuned for throughput on a dedicated machine. The workstation collector keeps one
+    small heap, and without background collection there is no extra GC thread either;
+    this server's pauses are short and nobody waits on them.
+  -->
+  <PropertyGroup>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\PitWall.Core\PitWall.Core.csproj" />
     <ProjectReference Include="..\PitWall.Simulator\PitWall.Simulator.csproj" />
