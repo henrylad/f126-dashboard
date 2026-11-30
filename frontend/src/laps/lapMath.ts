@@ -98,6 +98,17 @@ export interface Lap {
   coasts?: CoastZone[] | null;
   /** Where Boost and overtake mode were switched; only your laps recorded by frame. */
   ersActions?: ErsAction[] | null;
+  /** Settings you changed and flags you were shown; only your laps recorded by frame. */
+  changes?: LapChange[] | null;
+}
+
+export interface LapChange {
+  d: number;
+  t: number;
+  /** "brake bias" | "fuel mix" | "traction control" | "abs" | "pit limiter" | "flag" */
+  what: string;
+  from: string;
+  to: string;
 }
 
 export interface ErsAction {

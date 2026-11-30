@@ -139,4 +139,22 @@ public class LapDetailTests
         Assert.Equal(2_800_000, actions[0].ErsJ);
         Assert.Equal(4000, actions[0].T);
     }
+
+    [Fact]
+    public void Lists_the_settings_you_changed_and_the_flags_you_saw()
+    {
+        var frames = Frames((d, f) => f with
+        {
+            BrakeBias = (byte)(d < 300 ? 56 : 54),
+            FuelMix = (byte)(d < 700 ? 1 : 0),
+            Flag = (sbyte)(d is >= 400 and < 450 ? 3 : 0),
+        });
+
+        var changes = LapDetail.Changes(frames);
+
+        Assert.Equal(
+            [(300, "brake bias", "56", "54"), (400, "flag", "none", "yellow"), (450, "flag", "yellow", "none"), (700, "fuel mix", "standard", "lean")],
+            changes.Select(c => (c.D, c.What, c.From, c.To)));
+        Assert.Equal(6000, changes[0].T);
+    }
 }

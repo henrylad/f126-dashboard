@@ -61,6 +61,11 @@ public sealed record CoastZone(double FromM, double ToM, double Ms, double Entry
 /// <param name="ErsJ">Battery charge at that moment, J.</param>
 public sealed record ErsAction(double D, double T, string What, double ErsJ);
 
+/// <summary>A setting you changed or a flag you were shown, during a lap.</summary>
+/// <param name="What">"brake bias", "fuel mix", "traction control", "abs", "pit limiter" or "flag".</param>
+/// <param name="From">The value before, as text (e.g. "56", "standard", "yellow").</param>
+public sealed record LapChange(double D, double T, string What, string From, string To);
+
 /// <summary>Summaries that need your full-rate frames.</summary>
 public static class LapDetail
 {
@@ -250,6 +255,32 @@ public static class LapDetail
             if (f.Overtake != p.Overtake) actions.Add(At(f.Overtake ? "overtake on" : "overtake off"));
         }
         return actions;
+    }
+
+    private static readonly string[] FuelMixes = ["lean", "standard", "rich", "max"];
+    private static readonly string[] TractionControls = ["off", "medium", "full"];
+    private static readonly string[] Flags = ["none", "green", "blue", "yellow"];
+
+    private static string Name(string[] names, int v) =>
+        v >= 0 && v < names.Length ? names[v] : v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>Every change of brake bias, fuel mix, traction control, ABS, pit limiter and shown flag during the lap.</summary>
+    public static IReadOnlyList<LapChange> Changes(IReadOnlyList<FrameSample> frames)
+    {
+        var changes = new List<LapChange>();
+        for (var i = 1; i < frames.Count; i++)
+        {
+            FrameSample p = frames[i - 1], f = frames[i];
+            void Add(string what, string from, string to) => changes.Add(new LapChange(Round(f.D, 1), Math.Round(f.T), what, from, to));
+            string Inv(int v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (f.BrakeBias != p.BrakeBias) Add("brake bias", Inv(p.BrakeBias), Inv(f.BrakeBias));
+            if (f.FuelMix != p.FuelMix) Add("fuel mix", Name(FuelMixes, p.FuelMix), Name(FuelMixes, f.FuelMix));
+            if (f.TractionControl != p.TractionControl) Add("traction control", Name(TractionControls, p.TractionControl), Name(TractionControls, f.TractionControl));
+            if (f.Abs != p.Abs) Add("abs", p.Abs ? "on" : "off", f.Abs ? "on" : "off");
+            if (f.PitLimiter != p.PitLimiter) Add("pit limiter", p.PitLimiter ? "on" : "off", f.PitLimiter ? "on" : "off");
+            if (f.Flag != p.Flag) Add("flag", Name(Flags, p.Flag), Name(Flags, f.Flag));
+        }
+        return changes;
     }
 
     private static double Round(double value, int digits) => Math.Round(value, digits, MidpointRounding.AwayFromZero);

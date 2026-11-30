@@ -114,6 +114,8 @@ public sealed record Lap
     public IReadOnlyList<CoastZone>? Coasts { get; init; }
     /// <summary>Where Boost and overtake mode were switched on and off; your laps recorded by frame only.</summary>
     public IReadOnlyList<ErsAction>? ErsActions { get; init; }
+    /// <summary>Settings you changed and flags you were shown during the lap; your laps recorded by frame only.</summary>
+    public IReadOnlyList<LapChange>? Changes { get; init; }
 }
 
 /// <summary>Where a lap from an earlier session came from.</summary>
