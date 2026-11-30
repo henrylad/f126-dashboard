@@ -20,6 +20,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     private readonly EventLog _log = new();
     private readonly DamageLog _damageLog = new();
     private readonly PitStopLog _pitStops = new();
+    private readonly ConditionsLog _conditions = new();
     private readonly int[] _bestLapMs = new int[PacketFormat.MaxCars];
     private readonly SessionHistoryPacket?[] _history = new SessionHistoryPacket?[PacketFormat.MaxCars];
     private readonly TyreSetsPacket?[] _fieldTyreSets = new TyreSetsPacket?[PacketFormat.MaxCars];
@@ -59,6 +60,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         {
             Damage = [.. _damageLog.Events],
             PitStops = [.. _pitStops.Stops],
+            Conditions = [.. _conditions.Samples],
             TyreSets = [.. Enumerable.Range(0, PacketFormat.MaxCars)
                 .Where(i => _fieldTyreSets[i] is not null)
                 .Select(i => new CarTyreSets(i, BuildTyreSets(_fieldTyreSets[i]!.Value)))],
@@ -103,7 +105,10 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
 
         switch (packet)
         {
-            case SessionPacket p: _session = p; break;
+            case SessionPacket p:
+                _session = p;
+                _conditions.Add(header.SessionTime, p, PlaceOf(header.PlayerCarIndex));
+                break;
             case ParticipantsPacket p: _participants = p; break;
             case MotionPacket p: _motion = p; break;
             case LapDataPacket p:
@@ -280,6 +285,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         _log.Clear();
         _damageLog.Clear();
         _pitStops.Clear();
+        _conditions.Clear();
     }
 
     private void OnSessionHistory(in SessionHistoryPacket p)

@@ -17,6 +17,8 @@ public sealed record SessionField(
     public IReadOnlyList<PitStop> PitStops { get; init; } = [];
     /// <summary>Every car's tyre sets for the weekend, as the game last reported them.</summary>
     public IReadOnlyList<CarTyreSets> TyreSets { get; init; } = [];
+    /// <summary>How the conditions changed over the session (weather, temperatures, rain, safety car, yellow flags).</summary>
+    public IReadOnlyList<ConditionSample> Conditions { get; init; } = [];
 }
 
 public sealed record CarTyreSets(int CarIdx, TyreSetsInfo Sets);

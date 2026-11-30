@@ -182,6 +182,33 @@ public class AggregatorTests
     }
 
     [Fact]
+    public void Logs_how_the_conditions_change()
+    {
+        var state = new TelemetryAggregator(TelemetrySource.Udp, TimeProvider.System);
+        void Session(uint frame, sbyte trackTemp, sbyte yellowZone = -1, byte safetyCar = 0)
+        {
+            var p = new SessionPacket { Header = Header(PacketId.Session, frame), TrackLength = 5000, Weather = 1, TrackTemperature = trackTemp, AirTemperature = 25, SafetyCarStatus = safetyCar, NumMarshalZones = 3 };
+            p.MarshalZones[0] = new MarshalZone { ZoneStart = 0 };
+            p.MarshalZones[1] = new MarshalZone { ZoneStart = 0.4f, ZoneFlag = (sbyte)(yellowZone == 1 ? 3 : 0) };
+            p.MarshalZones[2] = new MarshalZone { ZoneStart = 0.7f };
+            state.Ingest(PacketCodec.Encode(p));
+        }
+
+        Session(1, 40);
+        Session(30, 40);                // nothing changed
+        Session(60, 41);                // track warms up
+        Session(90, 41, yellowZone: 1); // yellow in the middle of the lap
+        Session(120, 41, safetyCar: 2); // VSC, yellow gone
+
+        var c = state.Field().Conditions;
+        Assert.Equal([40, 41, 41, 41], c.Select(x => x.TrackTemp));
+        Assert.Equal(new Zone(0.4, 0.7), Assert.Single(c[2].YellowZones));
+        Assert.Equal(2, c[3].SafetyCar);
+        Assert.Empty(c[3].YellowZones);
+        Assert.Equal(1.5, c[2].T, 3);
+    }
+
+    [Fact]
     public void Has_no_classification_before_the_session_ends() =>
         Assert.Empty(new TelemetryAggregator(TelemetrySource.Udp, TimeProvider.System).Classification());
 }
