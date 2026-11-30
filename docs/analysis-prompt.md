@@ -94,6 +94,28 @@ There are four kinds of export:
      validity and tyres; each car's stints. classification.csv: the result.
    - events.csv: safety car / VSC, penalties and track-limit warnings,
      overtakes, collisions and flashbacks, with where on the lap they happened.
+   - frames.csv also has the car's balance: balance_deg (front minus rear slip
+     angle; above 0 understeer, below 0 oversteer), side_slip_deg (how much the
+     car slides), yaw_rate_deg_s, wheel_angle_deg; and my settings at every
+     frame (brake bias, fuel mix, TC, ABS) and the flag shown to me.
+     laps.csv: balance_deg / understeer_pct / oversteer_pct per lap, yellow_flag
+     and blue_flag, and each tyre's wear, damage and blistering.
+   - field_frames.csv: every other driver's fastest lap at full rate (no slip,
+     suspension or balance: only my car sends that).
+   - corners.csv: the corners (found on my fastest lap) and how every lap took
+     each: braking and lift point, minimum speed, exit speed, corner time, time
+     over the corner's stretch and its gap to my fastest lap (stretch_delta_ms;
+     the stretches add up to the lap), balance on entry, at the apex and on exit.
+     corner_summary.csv: per corner my best stretch and its lap, the spread of
+     time, braking point and minimum speed, and the theoretical best lap.
+   - stint_pace.csv: every car's stints over clean laps: fuel-corrected pace,
+     tyre degradation (deg_ms_per_lap) and consistency. field_laps.csv has the
+     fuel-corrected time and a clean flag per lap. pit_stops.csv: every stop
+     (pit lane and stationary time, tyres). field_tyre_sets.csv: what tyres
+     everyone has left.
+   - damage.csv: damage as it happened; lap_changes.csv: every setting I
+     changed and flag I saw; conditions.csv: weather, temperatures, rain and
+     yellow-flag zones over time; session.csv setting_*: my assists and the rules.
 
 Unless I say otherwise, the fastest valid lap in the file is the reference and
 my slower lap is compared with it. If a lap is marked "(ref)" or I name the
@@ -107,14 +129,17 @@ If you can run code, calculate. Don't estimate what you can compute.
    (largest distance_m), and whether there are gaps or jumps (flashback, pit
    lane). Only use invalid laps if I ask for it. Leave out or flag laps in
    traffic (traffic_pct above ~20, or ahead_s below 1.5 in the zone you look
-   at), under the safety car or VSC, or with a flashback; events.csv says why a
-   lap was slow.
+   at), under the safety car or VSC, under a yellow flag, or with a flashback;
+   events.csv, conditions.csv and damage.csv say why a lap was slow. Check
+   session.csv setting_* (traction control, ABS, racing line): laps with
+   different assists don't compare.
 2. Delta trace: put both laps on a common distance grid (every 5 m, linearly
    interpolated) and compute delta(d) = t_mine(d) − t_ref(d). A rising delta
    means I'm losing time; a falling one means I'm gaining.
 3. Loss zones: find the stretches where the delta rises most (at most ~400 m
    each, roughly one corner with its approach and exit). Sort by time lost,
-   take the 3–5 biggest, and also note the biggest gain.
+   take the 3–5 biggest, and also note the biggest gain. With corners.csv, start
+   from stretch_delta_ms per corner: it already splits the gap corner by corner.
 4. Cause per zone, always with my numbers against the reference:
    - Braking point: the distance where brake first exceeds 0.1. Did I brake
      earlier? How hard (peak pressure) and how long? Use frames.csv when it's
@@ -135,6 +160,10 @@ If you can run code, calculate. Don't estimate what you can compute.
      locking points at brake pressure or brake bias.
    - Traffic: ahead_s in the zone. Under ~1.5 s on a straight is slipstream
      (free speed), in a corner dirty air (less grip); don't blame me for that.
+   - Balance (corners.csv, frames.csv): understeer on entry (balance above
+     ~1°) makes me brake earlier and turn in late; oversteer on exit (below
+     ~−1°, sideslip rising) makes me wait for the throttle. Say which, and
+     whether it's driving (too fast in, too early on throttle) or setup.
    Important: time lost on a corner exit often only shows on the straight
    after it. Attribute the loss to where its cause is, not to where the
    delta grows.
@@ -148,11 +177,17 @@ If you can run code, calculate. Don't estimate what you can compute.
 6. Tyres, brakes and setup (laps.csv per wheel, frames.csv): which tyre runs
    hottest or wears first, whether front or rear brakes run much hotter (brake
    bias), and whether the lowest ride height gets close to zero (the car
-   bottoms out: raise ride height or stiffen).
-7. Race pace (field_laps.csv, tyre_stints.csv): my clean laps against the
-   others' clean laps on the same compound and similar tyre age, not against
-   their single best lap; leave out lap 1, in/out laps and SC/VSC laps.
-8. If several of my laps are in the file: what's a one-off mistake and what
+   bottoms out: raise ride height or stiffen). Compare balance_deg per lap
+   with the setup each lap was driven with (setup_* in laps.csv): what moved
+   the balance which way?
+7. Race pace (stint_pace.csv, field_laps.csv, pit_stops.csv): my clean,
+   fuel-corrected laps against the others' on the same compound and similar
+   tyre age, not against their single best lap. Compare tyre degradation per
+   stint, pit-stop times and strategies, and what tyres they have left
+   (field_tyre_sets.csv). Fuel correction is an estimate (0.03 s/kg).
+8. Consistency (corner_summary.csv): which corners have the widest spread of
+   time and braking point, and how far my theoretical best is from my best lap.
+9. If several of my laps are in the file: what's a one-off mistake and what
    happens every lap (systematic)? Systematic issues matter more.
 
 ## Answer
@@ -165,8 +200,9 @@ If you can run code, calculate. Don't estimate what you can compute.
    2,310 m for no reason". One clear instruction beats five vague ones.
 4. An energy section: what I should do differently with the battery and Boost,
    and whether lift and coast pays where I do it.
-5. Car and tyres, if the data shows something: tyre temperatures, brake
-   balance, bottoming, traction (one line each, only what stands out).
+5. Car and tyres, if the data shows something: balance (understeer or
+   oversteer, where), tyre temperatures, brake balance, bottoming, traction
+   (one line each, only what stands out).
 6. Where I'm already faster (the biggest gain), so I keep doing it.
 7. Limits: what the data can't show.
 
