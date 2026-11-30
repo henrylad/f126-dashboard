@@ -337,8 +337,15 @@ public sealed record TyreSetInfo(
     int ActualCompound, int VisualCompound, int Wear, bool Available, int RecommendedSession,
     int LifeSpan, int UsableLife, int LapDeltaMs, bool Fitted);
 
-/// <summary>The player's car in one game frame: what the lap tracker needs to record it at full rate.</summary>
-public sealed record PlayerFrame(SessionInfo Session, CarRow Car, SetupInfo? Setup, Laps.FrameSample Detail);
+/// <summary>One game frame: what the lap tracker needs to record every car at full rate.</summary>
+/// <param name="Setup">Your car's setup; null before the game sent one.</param>
+public sealed record GameFrame(SessionInfo Session, IReadOnlyList<CarFrame> Cars, SetupInfo? Setup)
+{
+    public CarFrame? Player => Cars.FirstOrDefault(c => c.Car.IsPlayer);
+}
+
+/// <summary>One car in a game frame.</summary>
+public sealed record CarFrame(CarRow Car, Laps.FrameSample Detail);
 
 /// <param name="T">Session time in seconds.</param>
 public sealed record FeedEvent(double T, string Code, string Text);

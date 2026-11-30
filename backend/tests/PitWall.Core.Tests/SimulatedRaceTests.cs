@@ -7,7 +7,7 @@ namespace PitWall.Core.Tests;
 /// <summary>End to end: simulator packets → decoder → aggregator → lap tracker.</summary>
 public class SimulatedRaceTests
 {
-    /// <param name="byFrame">Record the player from every game frame, as the server does.</param>
+    /// <param name="byFrame">Record every car from every game frame, as the server does.</param>
     private static (TelemetryAggregator State, LapTracker Laps) Run(int seconds, bool byFrame = true)
     {
         var sim = new RaceSimulator(new Random(42));
@@ -68,11 +68,13 @@ public class SimulatedRaceTests
     [Fact]
     public void Player_frame_has_the_car_and_every_wheel()
     {
-        var frame = Run(seconds: 5).State.PlayerFrame();
+        var game = Run(seconds: 5).State.Frame();
 
+        Assert.NotNull(game);
+        Assert.Equal(22, game.Cars.Count);
+        var frame = game.Player;
         Assert.NotNull(frame);
-        Assert.True(frame.Car.IsPlayer);
-        Assert.Equal(55, frame.Setup?.BrakeBias);
+        Assert.Equal(55, game.Setup?.BrakeBias);
         var d = frame.Detail;
         Assert.Equal((float)frame.Car.LapDistance, d.D);
         Assert.True(d.Speed > 100);
@@ -106,15 +108,15 @@ public class SimulatedRaceTests
         var sim = new RaceSimulator(new Random(42));
         var state = new TelemetryAggregator(TelemetrySource.Sim, TimeProvider.System);
         foreach (var packet in sim.Start()) state.Ingest(packet);
-        var frames = new List<PlayerFrame>();
+        var frames = new List<GameFrame>();
         for (var tick = 0; tick < 3 * RaceSimulator.TickHz; tick++)
             foreach (var packet in sim.Tick())
                 if (state.Ingest(packet) is { } frame) frames.Add(frame);
 
         // The session packet only comes twice a second; from then on every frame is reported.
         Assert.InRange(frames.Count, 3 * RaceSimulator.TickHz - RaceSimulator.TickHz / 2 - 1, 3 * RaceSimulator.TickHz - 1);
-        Assert.Equal(frames.Count, frames.Select(f => f.Detail.SessionTime).Distinct().Count());
-        Assert.True(frames.Zip(frames.Skip(1)).All(p => p.Second.Detail.SessionTime > p.First.Detail.SessionTime));
+        Assert.Equal(frames.Count, frames.Select(f => f.Player!.Detail.SessionTime).Distinct().Count());
+        Assert.True(frames.Zip(frames.Skip(1)).All(p => p.Second.Player!.Detail.SessionTime > p.First.Player!.Detail.SessionTime));
     }
 
     [Fact]
@@ -170,12 +172,16 @@ public class SimulatedRaceTests
     }
 
     [Fact]
-    public void Recording_the_player_by_frame_gives_the_same_laps_as_by_snapshot()
+    public void Recording_by_frame_gives_the_same_laps_as_by_snapshot()
     {
-        var byFrame = Run(seconds: 200).Laps.Laps;
-        var bySnapshot = Run(seconds: 200, byFrame: false).Laps.Laps;
+        var (frameRun, snapshotRun) = (Run(seconds: 200).Laps, Run(seconds: 200, byFrame: false).Laps);
+        var byFrame = frameRun.Laps;
+        var bySnapshot = snapshotRun.Laps;
 
         Assert.Equal(bySnapshot.Select(l => (l.Number, l.Kind, l.TimeMs)), byFrame.Select(l => (l.Number, l.Kind, l.TimeMs)));
+        Assert.Equal(snapshotRun.DriverBests().Select(l => (l.CarIdx, l.TimeMs)), frameRun.DriverBests().Select(l => (l.CarIdx, l.TimeMs)));
+        // Other cars' traces now come from every frame too.
+        Assert.True(frameRun.DriverBests()[0].Samples.Count >= snapshotRun.DriverBests()[0].Samples.Count);
         Assert.All(byFrame.Zip(bySnapshot), p => Assert.InRange(p.First.Sectors[1]!.Value - p.Second.Sectors[1]!.Value, -40, 40));
     }
 

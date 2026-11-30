@@ -59,8 +59,8 @@ public sealed class LapTracker
     /// <summary>Your laps of the session before this one, kept for its export.</summary>
     private (string Uid, LapArchive Archive, int PlayerIdx)? _previous;
     private int _deltaPlayerIdx = -1;
-    /// <summary>Set once the player arrives frame by frame; snapshots then skip the player.</summary>
-    private bool _playerByFrame;
+    /// <summary>Set once cars arrive frame by frame; snapshots then record nothing.</summary>
+    private bool _byFrame;
 
     public LapTracker() => _archive = new LapArchive(_minis);
 
@@ -87,27 +87,27 @@ public sealed class LapTracker
         if (snapshot.Session is not { } session) return;
         if (session.Uid != SessionUid) Reset(session.Uid);
 
+        if (_byFrame) return;
         foreach (var car in snapshot.Cars)
         {
-            if (car.IsPlayer)
-            {
-                PlayerIdx = car.Idx;
-                if (_playerByFrame) continue;
-            }
+            if (car.IsPlayer) PlayerIdx = car.Idx;
             Record(car, session, car.IsPlayer ? snapshot.Player?.Setup : null);
         }
     }
 
     /// <summary>
-    /// Records the player's car from one game frame. Once frames arrive the player is
-    /// recorded at the game's full UDP rate rather than at the snapshot rate.
+    /// Records every car from one game frame. Once frames arrive, laps are recorded at
+    /// the game's full UDP rate rather than at the snapshot rate.
     /// </summary>
-    public void RecordFrame(PlayerFrame frame)
+    public void RecordFrame(GameFrame frame)
     {
         if (frame.Session.Uid != SessionUid) Reset(frame.Session.Uid);
-        _playerByFrame = true;
-        PlayerIdx = frame.Car.Idx;
-        Record(frame.Car, frame.Session, frame.Setup, frame.Detail);
+        _byFrame = true;
+        foreach (var (car, detail) in frame.Cars)
+        {
+            if (car.IsPlayer) PlayerIdx = car.Idx;
+            Record(car, frame.Session, car.IsPlayer ? frame.Setup : null, detail);
+        }
     }
 
     /// <summary>Full-rate frames of one of your laps; null when the lap was not recorded by frame or is too old.</summary>
@@ -198,7 +198,7 @@ public sealed class LapTracker
         var playerIdx = PlayerIdx;
         Generation++;
         PlayerIdx = -1;
-        _playerByFrame = false;
+        _byFrame = false;
         _outline.Clear();
         _minis.Clear();
         // A session you drove in stays available until the next such session replaces it.

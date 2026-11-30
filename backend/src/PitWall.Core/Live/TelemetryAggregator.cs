@@ -73,10 +73,10 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
 
     /// <summary>Folds in one packet.</summary>
     /// <returns>
-    /// When this packet is the first of a new game frame, the player's car as the frame
-    /// before it ended (all of that frame's packets applied); otherwise null.
+    /// When this packet is the first of a new game frame, every car as the frame before
+    /// it ended (all of that frame's packets applied); otherwise null.
     /// </returns>
-    public PlayerFrame? Ingest(ReadOnlySpan<byte> data)
+    public GameFrame? Ingest(ReadOnlySpan<byte> data)
     {
         if (data.Length < PacketCodec.HeaderSize) return null;
         var result = PacketCodec.Decode(data);
@@ -92,8 +92,8 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         var header = result.Header;
         if (header.SessionUid != _sessionUid) Reset(header.SessionUid);
         // The overall frame identifier never goes back, not even after a flashback.
-        PlayerFrame? completed = null;
-        if (_frame is { } last && header.OverallFrameIdentifier > last) completed = PlayerFrame();
+        GameFrame? completed = null;
+        if (_frame is { } last && header.OverallFrameIdentifier > last) completed = Frame();
         if (_frame is null || header.OverallFrameIdentifier > _frame) _frame = header.OverallFrameIdentifier;
         _header = header;
 
@@ -147,21 +147,29 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     }
 
     /// <summary>
-    /// The player's car as of the latest packets: its row (with the field around it),
-    /// the session and setup, and the full per-wheel detail. Null until the session,
-    /// lap data and telemetry have arrived.
+    /// Every car as of the latest packets: its row (with the field around it) and its
+    /// full detail, plus the session and your setup. Extended motion (per-wheel slip,
+    /// suspension, balance) exists for your car only. Null until the session, lap data
+    /// and telemetry have arrived.
     /// </summary>
-    public PlayerFrame? PlayerFrame()
+    public GameFrame? Frame()
     {
-        if (_header is not { } header || BuildSessionInfo() is not { } session || _telemetry is not { } telemetry) return null;
+        if (_header is not { } header || BuildSessionInfo() is not { } session || _telemetry is null) return null;
+        var rows = BuildCarRows();
+        if (rows.Count == 0) return null;
         var i = header.PlayerCarIndex;
-        if (i >= PacketFormat.MaxCars || BuildCarRows().FirstOrDefault(r => r.IsPlayer) is not { } car) return null;
+        var setup = i < PacketFormat.MaxCars && _setups is { } su ? BuildSetup(su.Cars[i], su.NextFrontWingValue) : null;
+        return new GameFrame(session, [.. rows.Select(r => new CarFrame(r, BuildDetail(header, r)))], setup);
+    }
 
-        ref readonly var tel = ref telemetry.Cars[i];
+    private Laps.FrameSample BuildDetail(PacketHeader header, CarRow car)
+    {
+        var i = car.Idx;
+        var tel = _telemetry?.Cars[i] ?? default;
         var st = _status?.Cars[i] ?? default;
         var t2 = _telemetry2?.Cars[i] ?? default;
         var motion = _motion?.Cars[i] ?? default;
-        var mx = _motionEx;
+        var mx = car.IsPlayer ? _motionEx : null;
         var detail = new Laps.FrameSample
         {
             SessionTime = header.SessionTime,
@@ -228,7 +236,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
                 Pitch = Deg(m.ChassisPitch),
             };
         }
-        return new PlayerFrame(session, car, _setups is { } su ? BuildSetup(su.Cars[i], su.NextFrontWingValue) : null, detail);
+        return detail;
 
         static float Deg(float rad) => rad * (180 / MathF.PI);
         static Laps.Wheel4 Scaled(Laps.Wheel4 w, float k) => new(w.RL * k, w.RR * k, w.FL * k, w.FR * k);

@@ -30,7 +30,7 @@ public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider 
     {
         lock (_gate)
         {
-            // Your car is recorded at the game's full rate, every other car at the tick rate.
+            // Every car is recorded at the game's full rate, frame by frame.
             if (_aggregator.Ingest(packet) is { } frame) _laps.RecordFrame(frame);
         }
     }

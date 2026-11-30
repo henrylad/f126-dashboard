@@ -187,12 +187,18 @@ internal sealed class LapArchive(MiniSectorTimer minis)
         }) with
         {
             Setup = car.IsPlayer ? r.Setup : null,
-            Wheels = LapDetail.Wheels(r.Detail),
-            Energy = LapDetail.Energy(r.Detail, session.TrackLength),
-            Coasts = r.Detail.Count > 1 ? LapDetail.Coasts(r.Detail) : null,
-            ErsActions = r.Detail.Count > 1 ? LapDetail.ErsActions(r.Detail) : null,
-            Changes = r.Detail.Count > 1 ? LapDetail.Changes(r.Detail) : null,
         };
+        if (car.IsPlayer && r.Detail.Count > 1)
+        {
+            lap = lap with
+            {
+                Wheels = LapDetail.Wheels(r.Detail),
+                Energy = LapDetail.Energy(r.Detail, session.TrackLength),
+                Coasts = LapDetail.Coasts(r.Detail),
+                ErsActions = LapDetail.ErsActions(r.Detail),
+                Changes = LapDetail.Changes(r.Detail),
+            };
+        }
 
         if (kind == LapKind.Timed && lap.TimeMs > 0 && (r.Best is null || lap.TimeMs < r.Best.TimeMs))
         {
@@ -203,7 +209,7 @@ internal sealed class LapArchive(MiniSectorTimer minis)
 
         _laps.Add(lap);
         _addedLaps.Add(lap);
-        if (r.Detail.Count > 0) _details[lap.Id] = [.. r.Detail];
+        if (r.Detail.Count > 0 && car.IsPlayer) _details[lap.Id] = [.. r.Detail];
         if (_laps.Count > MaxLaps)
         {
             var drop = _laps.FindIndex(l => l.Id != r.Best?.Id);
