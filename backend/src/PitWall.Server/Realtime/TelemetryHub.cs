@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using PitWall.Core.Laps;
 using PitWall.Core.Live;
 using PitWall.Server.Configuration;
+using PitWall.Server.Export;
 using PitWall.Server.Storage;
 
 namespace PitWall.Server.Realtime;
@@ -51,6 +52,15 @@ public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider 
             if (snapshot.Session is { } session)
                 foreach (var lap in delta.AddedLaps) library.Save(lap, session);
             if (_clients.Count > 0) Broadcast(new TickMessage(snapshot, delta));
+        }
+    }
+
+    /// <summary>The whole field's laps, stints, result and events, copied under the lock.</summary>
+    public SessionField Field()
+    {
+        lock (_gate)
+        {
+            return new SessionField(_laps.SessionUid, _aggregator.SessionHistory(), _aggregator.Classification(), [.. _aggregator.EventLog]);
         }
     }
 

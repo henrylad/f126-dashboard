@@ -53,4 +53,14 @@ public static class PitWallServiceCollectionExtensions
                 hub.Disconnect(client);
             }
         });
+
+    /// <summary>Session data for the export that the dashboard does not receive live.</summary>
+    public static RouteGroupBuilder MapSessionExport(this IEndpointRouteBuilder endpoints, string prefix)
+    {
+        var group = endpoints.MapGroup(prefix);
+        // Every car's laps and stints, the final classification and every event, as JSON.
+        group.MapGet("/field", (TelemetryHub hub) =>
+            Results.Json(hub.Field(), ServerMessageJsonContext.Default.SessionField));
+        return group;
+    }
 }

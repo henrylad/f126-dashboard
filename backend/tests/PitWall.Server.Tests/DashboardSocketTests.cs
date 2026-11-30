@@ -54,6 +54,29 @@ public sealed class DashboardSocketTests(DashboardSocketTests.SimServer server) 
         Assert.Equal("Healthy", response);
     }
 
+    [Fact]
+    public async Task Serves_the_whole_fields_laps_and_events()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = server.CreateClient();
+        JsonElement field = default;
+        // The first car histories arrive a few ticks after the start.
+        for (var i = 0; i < 50; i++)
+        {
+            using var doc = JsonDocument.Parse(await client.GetStringAsync(new Uri("/api/session/field", UriKind.Relative), ct));
+            field = doc.RootElement.Clone();
+            if (field.GetProperty("history").GetArrayLength() > 0) break;
+            await Task.Delay(100, ct);
+        }
+
+        Assert.NotEmpty(field.GetProperty("sessionUid").GetString()!);
+        var car = field.GetProperty("history")[0];
+        Assert.True(car.TryGetProperty("driver", out _));
+        Assert.Equal(JsonValueKind.Array, car.GetProperty("laps").ValueKind);
+        Assert.Equal(JsonValueKind.Array, field.GetProperty("classification").ValueKind);
+        Assert.Contains(field.GetProperty("events").EnumerateArray(), e => e.GetProperty("code").GetString() == "LGOT");
+    }
+
     private static async Task<JsonDocument> ReceiveAsync(WebSocket socket, CancellationToken ct)
     {
         using var message = new MemoryStream();

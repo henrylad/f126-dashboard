@@ -15,6 +15,7 @@ var app = builder.Build();
 app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
 app.MapDashboardSocket("/ws");
 app.MapHealthChecks("/health");
+app.MapSessionExport("/api/session");
 
 // The built dashboard (frontend/dist, copied to wwwroot in the container). In
 // development the Vite dev server serves it instead and proxies /ws here.
