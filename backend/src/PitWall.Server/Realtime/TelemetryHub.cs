@@ -24,7 +24,11 @@ public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider 
 
     public void Ingest(ReadOnlySpan<byte> packet)
     {
-        lock (_gate) _aggregator.Ingest(packet);
+        lock (_gate)
+        {
+            // Your car is recorded at the game's full rate, every other car at the tick rate.
+            if (_aggregator.Ingest(packet) is { } frame) _laps.RecordFrame(frame);
+        }
     }
 
     /// <summary>Takes a snapshot, updates the lap history and sends both to every dashboard.</summary>

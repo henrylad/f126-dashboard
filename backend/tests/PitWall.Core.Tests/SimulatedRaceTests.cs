@@ -7,7 +7,8 @@ namespace PitWall.Core.Tests;
 /// <summary>End to end: simulator packets → decoder → aggregator → lap tracker.</summary>
 public class SimulatedRaceTests
 {
-    private static (TelemetryAggregator State, LapTracker Laps) Run(int seconds)
+    /// <param name="byFrame">Record the player from every game frame, as the server does.</param>
+    private static (TelemetryAggregator State, LapTracker Laps) Run(int seconds, bool byFrame = true)
     {
         var sim = new RaceSimulator(new Random(42));
         var state = new TelemetryAggregator(TelemetrySource.Sim, TimeProvider.System);
@@ -15,7 +16,8 @@ public class SimulatedRaceTests
         foreach (var packet in sim.Start()) state.Ingest(packet);
         for (var tick = 0; tick < seconds * RaceSimulator.TickHz; tick++)
         {
-            foreach (var packet in sim.Tick()) state.Ingest(packet);
+            foreach (var packet in sim.Tick())
+                if (state.Ingest(packet) is { } frame && byFrame) laps.RecordFrame(frame);
             laps.Update(state.Snapshot());
         }
         return (state, laps);
@@ -128,6 +130,16 @@ public class SimulatedRaceTests
         Assert.InRange(laps.PlayerBestLap.TimeMs, 60_000, 90_000);
         Assert.NotEmpty(laps.DriverBests());
         Assert.True(laps.OutlineFilled > LapTracker.OutlineBins * 0.9);
+    }
+
+    [Fact]
+    public void Recording_the_player_by_frame_gives_the_same_laps_as_by_snapshot()
+    {
+        var byFrame = Run(seconds: 200).Laps.Laps;
+        var bySnapshot = Run(seconds: 200, byFrame: false).Laps.Laps;
+
+        Assert.Equal(bySnapshot.Select(l => (l.Number, l.Kind, l.TimeMs)), byFrame.Select(l => (l.Number, l.Kind, l.TimeMs)));
+        Assert.All(byFrame.Zip(bySnapshot), p => Assert.InRange(p.First.Sectors[1]!.Value - p.Second.Sectors[1]!.Value, -40, 40));
     }
 
     [Fact]

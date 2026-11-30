@@ -57,6 +57,8 @@ public sealed class LapTracker
     private readonly MiniSectorTimer _minis = new();
     private readonly LapArchive _archive;
     private int _deltaPlayerIdx = -1;
+    /// <summary>Set once the player arrives frame by frame; snapshots then skip the player.</summary>
+    private bool _playerByFrame;
 
     public LapTracker() => _archive = new LapArchive(_minis);
 
@@ -83,15 +85,36 @@ public sealed class LapTracker
         if (snapshot.Session is not { } session) return;
         if (session.Uid != SessionUid) Reset(session.Uid);
 
-        double trackLength = session.TrackLength > 0 ? session.TrackLength : 1;
         foreach (var car in snapshot.Cars)
         {
-            if (car.IsPlayer) PlayerIdx = car.Idx;
-            // Order matters: archiving a lap reads the mini sectors the timer just closed.
-            _minis.Update(car, trackLength);
-            _outline.Learn(car, trackLength);
-            _archive.Record(car, session, car.IsPlayer ? snapshot.Player?.Setup : null);
+            if (car.IsPlayer)
+            {
+                PlayerIdx = car.Idx;
+                if (_playerByFrame) continue;
+            }
+            Record(car, session, car.IsPlayer ? snapshot.Player?.Setup : null);
         }
+    }
+
+    /// <summary>
+    /// Records the player's car from one game frame. Once frames arrive the player is
+    /// recorded at the game's full UDP rate rather than at the snapshot rate.
+    /// </summary>
+    public void RecordFrame(PlayerFrame frame)
+    {
+        if (frame.Session.Uid != SessionUid) Reset(frame.Session.Uid);
+        _playerByFrame = true;
+        PlayerIdx = frame.Car.Idx;
+        Record(frame.Car, frame.Session, frame.Setup);
+    }
+
+    private void Record(CarRow car, SessionInfo session, SetupInfo? setup)
+    {
+        double trackLength = session.TrackLength > 0 ? session.TrackLength : 1;
+        // Order matters: archiving a lap reads the mini sectors the timer just closed.
+        _minis.Update(car, trackLength);
+        _outline.Learn(car, trackLength);
+        _archive.Record(car, session, setup);
     }
 
     public LapHistory History() => new()
@@ -138,6 +161,7 @@ public sealed class LapTracker
         SessionUid = uid;
         Generation++;
         PlayerIdx = -1;
+        _playerByFrame = false;
         _outline.Clear();
         _minis.Clear();
         _archive.Clear();
