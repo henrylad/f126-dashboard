@@ -6,11 +6,25 @@ import { download, lapSummaryCsv, lapsCsv, stamp } from '../../lib/csv.ts';
 import { code, delta as fmtDelta, lapTime, sectorTime } from '../../lib/format.ts';
 import type { Bests } from './LapAnalysis.tsx';
 
-type SortKey = 'order' | 'time' | 's1' | 's2' | 's3' | 'top' | 'throttle' | 'deployed' | 'harvested' | 'boost' | 'fuel' | 'wear';
+type SortKey = 'order' | 'time' | 's1' | 's2' | 's3' | 'top' | 'traffic' | 'throttle' | 'deployed' | 'harvested' | 'boost' | 'fuel' | 'wear';
 
 const KIND_LABEL: Record<Lap['kind'], string> = {
   timed: '', invalid: 'Invalid', out: 'Out-lap', in: 'In-lap', pit: 'Pit', partial: 'Partial',
 };
+
+/** A lap with this much of it close behind another car is not a fair comparison. */
+const TRAFFIC_PCT = 25;
+const SAFETY_CAR = ['', 'SC', 'VSC', 'Formation'];
+
+/** Why a lap may not compare fairly: traffic, safety car, warnings, flashback. */
+function lapFlags(l: Lap): { label: string; title: string }[] {
+  const st = l.stats, flags: { label: string; title: string }[] = [];
+  if (st.safetyCar) flags.push({ label: SAFETY_CAR[st.safetyCar] ?? 'SC', title: 'Safety car out during this lap' });
+  if ((st.trafficPct ?? 0) >= TRAFFIC_PCT) flags.push({ label: 'Traffic', title: `${st.trafficPct!.toFixed(0)}% of the lap within 1.5 s of a car ahead` });
+  if (st.trackLimitWarnings) flags.push({ label: `Track limits ×${st.trackLimitWarnings}`, title: 'Track-limit warnings given during this lap' });
+  if (st.flashback) flags.push({ label: 'Flashback', title: 'A flashback rewound into this lap' });
+  return flags;
+}
 
 /** Sort value per column; null sorts last. */
 function sortValue(l: Lap, key: SortKey): number | null {
@@ -21,6 +35,7 @@ function sortValue(l: Lap, key: SortKey): number | null {
     case 's2': return l.sectors[1];
     case 's3': return l.sectors[2];
     case 'top': return l.stats.topSpeed;
+    case 'traffic': return l.stats.trafficPct ?? null;
     case 'throttle': return l.stats.fullThrottlePct;
     case 'deployed': return l.stats.deployedJ;
     case 'harvested': return l.stats.harvestedJ;
@@ -41,6 +56,7 @@ const CORE: { key: SortKey; label: string; title: string }[] = [
   { key: 'top', label: 'Top km/h', title: 'Top speed, km/h' },
 ];
 const MORE: { key: SortKey; label: string; title: string }[] = [
+  { key: 'traffic', label: 'Traffic', title: 'Share of the lap within 1.5 s of a car ahead on track (slipstream or dirty air)' },
   { key: 'throttle', label: 'Full thr.', title: 'Share of the lap at full throttle' },
   { key: 'deployed', label: 'Deploy MJ', title: 'ERS energy deployed, MJ' },
   { key: 'harvested', label: 'Harvest MJ', title: 'ERS energy harvested, MJ' },
@@ -131,6 +147,7 @@ export function LapTable({ headingId, laps, driverLaps, savedLaps, labelOf, owne
               : l.saved ? <><b>{savedDate(l)}</b> <span className="dim">L{l.lap}</span></> : <b>L{l.lap}</b>}
             {KIND_LABEL[l.kind] && <span className="kind">{KIND_LABEL[l.kind]}</span>}
             {refLap?.id === l.id && <span className="kind ref">Ref</span>}
+            {lapFlags(l).map((f) => <span key={f.label} className="kind" title={f.title}>{f.label}</span>)}
           </span>
         </th>
         {cols.map((c) => {
@@ -146,6 +163,7 @@ export function LapTable({ headingId, laps, driverLaps, savedLaps, labelOf, owne
               return <td key={c.key} className={best(v, bests.sectors[i]) ? 'purple' : ''}>{v === null ? '—' : sectorTime(v)}{best(v, bests.sectors[i]) && <Best />}</td>;
             }
             case 'top': return <td key="top" className={best(l.stats.topSpeed, bests.top) ? 'purple' : ''}>{l.stats.topSpeed}{best(l.stats.topSpeed, bests.top) && <Best />}</td>;
+            case 'traffic': return <td key="traffic">{l.stats.trafficPct === null || l.stats.trafficPct === undefined ? '—' : `${l.stats.trafficPct.toFixed(0)}%`}</td>;
             case 'throttle': return <td key="throttle">{l.stats.fullThrottlePct.toFixed(0)}%</td>;
             case 'deployed': return <td key="deployed">{(l.stats.deployedJ / 1e6).toFixed(2)}</td>;
             case 'harvested': return <td key="harvested">{(l.stats.harvestedJ / 1e6).toFixed(2)}</td>;
