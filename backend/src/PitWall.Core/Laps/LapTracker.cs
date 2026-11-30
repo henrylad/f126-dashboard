@@ -222,7 +222,11 @@ public sealed class LapTracker
         _outline.Clear();
         _minis.Clear();
         // A session you drove in stays available until the next such session replaces it.
-        if (_archive.Laps.Count > 0) _previous = (SessionUid, _archive, playerIdx);
+        if (_archive.Laps.Count > 0)
+        {
+            _archive.ReleaseCurrentLaps();
+            _previous = (SessionUid, _archive, playerIdx);
+        }
         _archive = new LapArchive(_minis);
         SessionUid = uid;
     }

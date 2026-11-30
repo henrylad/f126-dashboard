@@ -81,6 +81,19 @@ internal sealed class LapArchive(MiniSectorTimer minis)
             .Select(kv => kv.Value.Best!)
             .OrderBy(l => l.TimeMs)];
 
+    /// <summary>
+    /// Drops every car's lap in progress (samples and full-rate frames) but keeps the
+    /// finished laps. For a session that has ended: only its archived laps are exported.
+    /// </summary>
+    public void ReleaseCurrentLaps()
+    {
+        foreach (var r in _recorders.Values)
+        {
+            r.Current = [];
+            r.Detail = [];
+        }
+    }
+
     public void Clear()
     {
         _recorders.Clear();
