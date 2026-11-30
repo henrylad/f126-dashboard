@@ -82,11 +82,16 @@ public sealed record CarRow
     public int PitStatus { get; init; }
     public int NumPitStops { get; init; }
     public int PenaltiesSec { get; init; }
+    public int TotalWarnings { get; init; }
+    /// <summary>Track-limit warnings so far.</summary>
+    public int CornerCuttingWarnings { get; init; }
     public int DriverStatus { get; init; }
     public int ResultStatus { get; init; }
     public int Compound { get; init; }
     public int TyreAge { get; init; }
+    /// <summary>World position in metres; Y is up.</summary>
     public double X { get; init; }
+    public double Y { get; init; }
     public double Z { get; init; }
     /// <summary>
     /// Metres along the track to the nearest car physically ahead (any position, lapped

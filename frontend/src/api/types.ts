@@ -49,12 +49,19 @@ export interface CarRow {
   pitStatus: number;
   numPitStops: number;
   penaltiesSec: number;
+  totalWarnings: number;
+  /** Track-limit warnings so far. */
+  cornerCuttingWarnings: number;
   driverStatus: number;
   resultStatus: number;
   compound: number;
   tyreAge: number;
+  /** World position, metres; y is up. */
   x: number;
+  y: number;
   z: number;
+  /** Metres to the nearest car ahead on track; null in the pits or alone on track. */
+  aheadM: number | null;
   aeroMode: number;
   overtakeActive: boolean;
   ersPct: number;
