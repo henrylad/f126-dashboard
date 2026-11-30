@@ -325,7 +325,29 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
                 SpeedTrapLap = l.SpeedTrapFastestLap,
             });
         }
+        WithAhead(rows, _session?.TrackLength ?? 0);
         return [.. rows.OrderBy(r => r.Position)];
+    }
+
+    /// <summary>Fills in each on-track car's distance to the nearest car ahead on track.</summary>
+    private static void WithAhead(List<CarRow> rows, double trackLength)
+    {
+        if (trackLength <= 0) return;
+        static bool OnTrack(CarRow r) => r.PitStatus == 0 && r.DriverStatus != 0 && r.ResultStatus == 2;
+        double Wrap(double d) => (d % trackLength + trackLength) % trackLength;
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var me = rows[i];
+            if (!OnTrack(me)) continue;
+            double? best = null;
+            foreach (var other in rows)
+            {
+                if (ReferenceEquals(other, me) || !OnTrack(other)) continue;
+                var gap = Wrap(other.LapDistance - me.LapDistance);
+                if (best is null || gap < best) best = gap;
+            }
+            rows[i] = me with { AheadM = best is { } b ? Math.Round(b, 1) : null };
+        }
     }
 
     private static double Average(ReadOnlySpan<float> values)

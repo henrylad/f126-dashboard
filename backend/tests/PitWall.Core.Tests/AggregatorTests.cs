@@ -42,6 +42,36 @@ public class AggregatorTests
         Assert.Equal((4, 8), (rows[2].ResultStatus, rows[2].ResultReason));
     }
 
+    private static TelemetryAggregator WithCars(params (float Distance, byte Pit)[] cars)
+    {
+        var state = new TelemetryAggregator(TelemetrySource.Udp, TimeProvider.System);
+        state.Ingest(PacketCodec.Encode(new SessionPacket { Header = Header(PacketId.Session), TrackLength = 5000 }));
+        var laps = new LapDataPacket { Header = Header(PacketId.LapData) };
+        for (var i = 0; i < cars.Length; i++)
+            laps.Cars[i] = new LapData { CarPosition = (byte)(i + 1), ResultStatus = 2, DriverStatus = 4, LapDistance = cars[i].Distance, PitStatus = cars[i].Pit, CurrentLapNum = 3 };
+        state.Ingest(PacketCodec.Encode(laps));
+        return state;
+    }
+
+    [Fact]
+    public void Measures_the_distance_to_the_car_ahead_on_track_across_the_line()
+    {
+        var cars = WithCars((4950, 0), (120, 0), (2000, 0)).Snapshot().Cars;
+
+        Assert.Equal(170, cars[0].AheadM);   // crosses the line to the car at 120 m
+        Assert.Equal(1880, cars[1].AheadM);
+        Assert.Equal(2950, cars[2].AheadM);
+    }
+
+    [Fact]
+    public void Ignores_cars_in_the_pits()
+    {
+        var cars = WithCars((1000, 0), (1050, 1), (3000, 0)).Snapshot().Cars;
+
+        Assert.Equal(2000, cars[0].AheadM);
+        Assert.Null(cars[1].AheadM);
+    }
+
     [Fact]
     public void Has_no_classification_before_the_session_ends() =>
         Assert.Empty(new TelemetryAggregator(TelemetrySource.Udp, TimeProvider.System).Classification());

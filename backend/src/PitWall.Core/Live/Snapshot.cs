@@ -88,6 +88,12 @@ public sealed record CarRow
     public int TyreAge { get; init; }
     public double X { get; init; }
     public double Z { get; init; }
+    /// <summary>
+    /// Metres along the track to the nearest car physically ahead (any position, lapped
+    /// or not), measured from lap distance. Null in the pits or when no other car is
+    /// on track. Unlike the race interval it also works in practice and qualifying.
+    /// </summary>
+    public double? AheadM { get; init; }
     public int AeroMode { get; init; }
     public bool OvertakeActive { get; init; }
     public double ErsPct { get; init; }
