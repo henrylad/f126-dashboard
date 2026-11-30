@@ -108,7 +108,7 @@ internal sealed class LapArchive(MiniSectorTimer minis)
         {
             r.Current.Add(new Sample(car.LapDistance, car.CurrentLapMs, car.Speed, car.Throttle, car.Brake, car.Gear, car.ErsStoreJ, car.ErsDeployMode,
                 car.Steer, car.Rpm, car.GLat, car.GLon, car.SlipFront, car.SlipRear,
-                car.Position, car.IntervalMs, car.AheadM));
+                car.Position, car.IntervalMs, car.AheadM, car.X, car.Y, car.Z));
         }
     }
 

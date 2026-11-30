@@ -129,7 +129,11 @@ public static class LapSummary
                 SlipRear: s.SlipRear is { } r ? Round(r, 1) : null,
                 Pos: s.Pos,
                 GapMs: s.GapMs,
-                AheadM: s.AheadM is { } a ? Round(a) : null));
+                AheadM: s.AheadM is { } a ? Round(a) : null,
+                // Centimetres are plenty to compare lines.
+                X: Round(s.X, 2),
+                Y: Round(s.Y, 2),
+                Z: Round(s.Z, 2)));
         }
         return result;
     }

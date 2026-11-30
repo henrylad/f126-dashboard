@@ -139,4 +139,20 @@ public class SimulatedRaceTests
         Assert.Contains(theirs, lap => lap.Any(s => s.Pos > 1 && s.GapMs > 0));
         Assert.Contains(theirs, lap => lap.Any(s => s.AheadM is > 0 and < 200));
     }
+
+    [Fact]
+    public void Lap_samples_trace_the_cars_line_in_world_coordinates()
+    {
+        var (_, laps) = Run(seconds: 200);
+        var mine = laps.PlayerBestLap!.Samples;
+
+        // Neighbouring samples a few metres apart in lap distance are as close in the world.
+        for (var i = 1; i < mine.Count; i++)
+        {
+            var (a, b) = (mine[i - 1], mine[i]);
+            var world = Math.Sqrt(Math.Pow(b.X - a.X, 2) + Math.Pow(b.Z - a.Z, 2));
+            Assert.InRange(world, 0, (b.D - a.D) * 1.5 + 1);
+        }
+        Assert.True(mine.Max(s => s.X) - mine.Min(s => s.X) > 300);
+    }
 }

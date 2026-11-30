@@ -23,6 +23,10 @@ export interface Sample {
   gapMs?: number;
   /** Metres to the nearest car physically ahead on track; null when none or in the pits. */
   aheadM?: number | null;
+  /** World position in metres (y is up); missing on laps recorded before positions were kept. */
+  x?: number;
+  y?: number;
+  z?: number;
 }
 
 /** Sample channels that are always numbers, so they can be interpolated. */

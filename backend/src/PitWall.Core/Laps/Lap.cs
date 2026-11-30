@@ -13,10 +13,12 @@ namespace PitWall.Core.Laps;
 /// <param name="Pos">Race position; 0 on laps recorded before positions were kept.</param>
 /// <param name="GapMs">Race interval to the car one position ahead, ms (0 for the leader).</param>
 /// <param name="AheadM">Metres to the nearest car physically ahead on track; null when none or in the pits.</param>
+/// <param name="X">World position in metres (Y is up); all zero on laps recorded before positions were kept.</param>
 public readonly record struct Sample(
     double D, double T, double Speed, double Throttle, double Brake, int Gear, double Ers, int Mode,
     double Steer = 0, int Rpm = 0, double GLat = 0, double GLon = 0, double? SlipFront = null, double? SlipRear = null,
-    int Pos = 0, int GapMs = 0, double? AheadM = null);
+    int Pos = 0, int GapMs = 0, double? AheadM = null,
+    double X = 0, double Y = 0, double Z = 0);
 
 public enum MiniColour
 {
