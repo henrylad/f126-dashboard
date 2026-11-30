@@ -30,6 +30,8 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     private PacketHeader? _header;
     private SessionPacket? _session;
     private ParticipantsPacket? _participants;
+    /// <summary>Driver names decoded from <see cref="_participants"/>, filled in as they are asked for.</summary>
+    private readonly string?[] _names = new string?[PacketFormat.MaxCars];
     private MotionPacket? _motion;
     private LapDataPacket? _lap;
     private CarTelemetryPacket? _telemetry;
@@ -110,7 +112,10 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
                 _session = PacketCodec.Read<SessionPacket>(data);
                 _conditions.Add(header.SessionTime, In(in _session), PlaceOf(header.PlayerCarIndex));
                 break;
-            case PacketId.Participants: _participants = PacketCodec.Read<ParticipantsPacket>(data); break;
+            case PacketId.Participants:
+                _participants = PacketCodec.Read<ParticipantsPacket>(data);
+                Array.Clear(_names);
+                break;
             case PacketId.Motion: _motion = PacketCodec.Read<MotionPacket>(data); break;
             case PacketId.LapData:
                 _lap = PacketCodec.Read<LapDataPacket>(data);
@@ -300,6 +305,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         _damageLog.Clear();
         _pitStops.Clear();
         _conditions.Clear();
+        Array.Clear(_names);
     }
 
     private void OnSessionHistory(in SessionHistoryPacket p)
@@ -383,8 +389,11 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     /// <summary>A car's driver name from the participants packet, or "Car n" before it arrived.</summary>
     public string DriverName(int idx)
     {
-        var name = idx < PacketFormat.MaxCars && _participants.HasValue ? In(in _participants).Cars[idx].Name.ToString() : "";
-        return name.Length > 0 ? name : $"Car {idx + 1}";
+        if (idx is < 0 or >= PacketFormat.MaxCars) return $"Car {idx + 1}";
+        // Asked for every car in every frame, so each name is decoded once per participants packet.
+        if (_names[idx] is { } known) return known;
+        var name = _participants.HasValue ? In(in _participants).Cars[idx].Name.ToString() : "";
+        return _names[idx] = name.Length > 0 ? name : $"Car {idx + 1}";
     }
 
     /// <summary>A car's team from the participants packet, or -1 before it arrived.</summary>
