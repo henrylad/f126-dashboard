@@ -18,6 +18,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
 
     private readonly EventFeed _feed = new();
     private readonly EventLog _log = new();
+    private readonly DamageLog _damageLog = new();
     private readonly int[] _bestLapMs = new int[PacketFormat.MaxCars];
     private readonly SessionHistoryPacket?[] _history = new SessionHistoryPacket?[PacketFormat.MaxCars];
     private readonly Queue<long> _packetTimes = new();
@@ -52,7 +53,10 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
 
     /// <summary>The current session's field: every car's laps and stints, the result and the events.</summary>
     public SessionField Field() =>
-        new(_sessionUid.ToString(CultureInfo.InvariantCulture), SessionHistory(), Classification(), [.. _log.Events]);
+        new(_sessionUid.ToString(CultureInfo.InvariantCulture), SessionHistory(), Classification(), [.. _log.Events])
+        {
+            Damage = [.. _damageLog.Events],
+        };
 
     /// <summary>
     /// The field of the session with this id: the current one, or one that ended
@@ -99,7 +103,10 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
             case LapDataPacket p: _lap = p; break;
             case CarTelemetryPacket p: _telemetry = p; break;
             case CarStatusPacket p: _status = p; break;
-            case CarDamagePacket p: _damage = p; break;
+            case CarDamagePacket p:
+                _damage = p;
+                _damageLog.Add(header.SessionTime, p, PlaceOf);
+                break;
             case CarTelemetry2Packet p: _telemetry2 = p; break;
             case MotionExPacket p: _motionEx = p; break;
             case CarSetupsPacket p: _setups = p; break;
@@ -250,6 +257,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         Array.Clear(_history);
         _feed.Clear();
         _log.Clear();
+        _damageLog.Clear();
     }
 
     private void OnSessionHistory(in SessionHistoryPacket p)

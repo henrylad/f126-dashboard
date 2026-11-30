@@ -106,6 +106,30 @@ public class AggregatorTests
     }
 
     [Fact]
+    public void Logs_damage_when_it_happens_not_every_point_of_wear()
+    {
+        var state = WithCars((1200, 0), (3000, 0));
+        CarDamagePacket Damage(byte wing, byte gearbox, bool ersFault = false)
+        {
+            var p = new CarDamagePacket { Header = Header(PacketId.CarDamage) };
+            p.Cars[1].FrontLeftWingDamage = wing;
+            p.Cars[1].GearBoxDamage = gearbox;
+            p.Cars[1].ErsFault = ersFault;
+            return p;
+        }
+
+        state.Ingest(PacketCodec.Encode(Damage(0, 10)));  // baseline: the car starts with a worn gearbox
+        state.Ingest(PacketCodec.Encode(Damage(0, 11)));  // one point of wear: not yet
+        state.Ingest(PacketCodec.Encode(Damage(35, 12))); // a hit, and the gearbox has now worn 2 points
+        state.Ingest(PacketCodec.Encode(Damage(35, 12, ersFault: true)));
+
+        var damage = state.Field().Damage;
+        Assert.Equal([("front left wing", 0, 35), ("gearbox", 10, 12), ("ers fault", 0, 100)], damage.Select(d => (d.Part, d.From, d.To)));
+        Assert.All(damage, d => Assert.Equal(1, d.CarIdx));
+        Assert.Equal(new CarPlace(3, 3000), damage[0].Place);
+    }
+
+    [Fact]
     public void Has_no_classification_before_the_session_ends() =>
         Assert.Empty(new TelemetryAggregator(TelemetrySource.Udp, TimeProvider.System).Classification());
 }

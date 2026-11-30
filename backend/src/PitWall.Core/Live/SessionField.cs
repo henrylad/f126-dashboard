@@ -9,4 +9,8 @@ public sealed record SessionField(
     string SessionUid,
     IReadOnlyList<CarHistory> History,
     IReadOnlyList<ClassificationRow> Classification,
-    IReadOnlyList<LoggedEvent> Events);
+    IReadOnlyList<LoggedEvent> Events)
+{
+    /// <summary>Every car's damage as it happened.</summary>
+    public IReadOnlyList<DamageEvent> Damage { get; init; } = [];
+}
