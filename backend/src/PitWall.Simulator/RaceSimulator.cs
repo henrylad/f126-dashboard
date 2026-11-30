@@ -13,7 +13,9 @@ public sealed class RaceSimulator
     public const int TickHz = 30;
 
     private const double Dt = 1.0 / TickHz;
-    private const int TotalLaps = 30;
+    /// <summary>Seconds after the leader's chequered flag until the final classification.</summary>
+    private const double ClassificationDelayS = 30;
+    private static readonly byte[] Points = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
     private const sbyte TrackId = 42; // Madrid
     private const double ErsMaxJ = 4_000_000;
 
@@ -74,12 +76,19 @@ public sealed class RaceSimulator
     private readonly double[] _suspensionVelocity = new double[4];
     private double _yawRate;
 
+    private readonly int _totalLaps;
+    /// <summary>Session time of the leader's chequered flag; null while racing.</summary>
+    private double? _chequeredAt;
+    private bool _classified;
+
     private const int PlayerIdx = 0;
     private const double CarMassKg = 800;
 
-    public RaceSimulator(Random? random = null)
+    /// <param name="totalLaps">Race distance; the leader gets the chequered flag after this many laps.</param>
+    public RaceSimulator(Random? random = null, int totalLaps = 30)
     {
         _random = random ?? Random.Shared;
+        _totalLaps = totalLaps;
         _uid = (ulong)_random.NextInt64();
         _cars = [.. Grid.Select((g, i) => new SimCar(g.Name, g.TeamId, g.Number,
             pace: i == 0 ? 0.99 : 0.955 + _random.NextDouble() * 0.04,
@@ -146,7 +155,48 @@ public sealed class RaceSimulator
         if (_frame % 15 == 0) Send(Session());
         if (_frame % 30 == 0) Send(Participants());
         Send(History());
+        Finish(order);
         return [.. _out];
+    }
+
+    /// <summary>Chequered flag when the leader completes the race distance, the final classification a little later.</summary>
+    private void Finish(int[] order)
+    {
+        if (_chequeredAt is null && _cars[order[0]].LapTimes.Count >= _totalLaps)
+        {
+            _chequeredAt = _t;
+            Event("CHQF");
+        }
+        if (_classified || _chequeredAt is not { } at || _t - at < ClassificationDelayS) return;
+        _classified = true;
+        Send(Classification(order));
+        Event("SEND");
+    }
+
+    private FinalClassificationPacket Classification(int[] order)
+    {
+        var packet = new FinalClassificationPacket { Header = Header(PacketId.FinalClassification), NumCars = (byte)_cars.Length };
+        for (var p = 0; p < order.Length; p++)
+        {
+            var ci = order[p];
+            var c = _cars[ci];
+            var laps = c.LapTimes.Count;
+            ref var r = ref packet.Cars[ci];
+            r.Position = (byte)(p + 1);
+            r.NumLaps = (byte)laps;
+            r.GridPosition = (byte)(ci + 1);
+            r.Points = p < Points.Length ? Points[p] : (byte)0;
+            r.ResultStatus = 3;
+            r.ResultReason = 2;
+            // The first lap starts from the grid, so it never counts as the best.
+            r.BestLapTimeInMs = laps > 1 ? (uint)c.LapTimes.Skip(1).Min(l => l.T) : 0;
+            r.TotalRaceTime = c.LapTimes.Sum(l => l.T) / 1000.0;
+            r.NumTyreStints = 1;
+            r.TyreStintsActual[0] = 17;
+            r.TyreStintsVisual[0] = 17;
+            r.TyreStintsEndLaps[0] = (byte)laps;
+        }
+        return packet;
     }
 
     private void Advance(int[] order, int p, int[] posOf)
@@ -498,13 +548,13 @@ public sealed class RaceSimulator
         return data;
     }
 
-    private static CarStatusData Status(SimCar c) => new()
+    private CarStatusData Status(SimCar c) => new()
     {
         FuelMix = 1,
         FrontBrakeBias = 55,
         FuelInTank = (float)c.Fuel,
         FuelCapacity = 110,
-        FuelRemainingLaps = (float)(c.Fuel / 1.65 - (TotalLaps - c.LapTimes.Count)),
+        FuelRemainingLaps = (float)(c.Fuel / 1.65 - (_totalLaps - c.LapTimes.Count)),
         MaxRpm = 12_500,
         IdleRpm = 4_000,
         MaxGears = 8,
@@ -562,7 +612,7 @@ public sealed class RaceSimulator
             Weather = 1,
             TrackTemperature = 41,
             AirTemperature = 28,
-            TotalLaps = TotalLaps,
+            TotalLaps = (byte)_totalLaps,
             TrackLength = (ushort)SimTrack.Length,
             SessionType = 15,
             TrackId = TrackId,

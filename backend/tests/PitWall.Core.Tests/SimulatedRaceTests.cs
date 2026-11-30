@@ -100,6 +100,25 @@ public class SimulatedRaceTests
     }
 
     [Fact]
+    public void A_finished_race_ends_with_the_chequered_flag_and_a_classification()
+    {
+        var sim = new RaceSimulator(new Random(42), totalLaps: 2);
+        var state = new TelemetryAggregator(TelemetrySource.Sim, TimeProvider.System);
+        foreach (var packet in sim.Start()) state.Ingest(packet);
+        for (var tick = 0; tick < 260 * RaceSimulator.TickHz; tick++)
+            foreach (var packet in sim.Tick()) state.Ingest(packet);
+
+        var result = state.Classification();
+        Assert.Equal(22, result.Count);
+        Assert.Equal(Enumerable.Range(1, 22), result.Select(r => r.Position));
+        Assert.Equal(25, result[0].Points);
+        Assert.True(result[0].Laps >= 2);
+        Assert.True(result[0].TotalRaceTimeS > 100);
+        Assert.Contains(state.EventLog, e => e.Code == "CHQF");
+        Assert.Contains(state.EventLog, e => e.Code == "SEND");
+    }
+
+    [Fact]
     public void Player_detail_carries_chassis_setup_and_lap_data()
     {
         var player = Run(seconds: 5).State.Snapshot().Player;
