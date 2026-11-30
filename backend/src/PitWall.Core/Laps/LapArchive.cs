@@ -16,6 +16,8 @@ internal sealed class LapArchive(MiniSectorTimer minis)
     {
         public readonly bool FromLine = fromLine;
         public bool Out, In, Pit, Invalid, Flashback;
+        /// <summary>The safety car seen during the lap; a full Safety Car outranks the VSC.</summary>
+        public int SafetyCar;
     }
 
     private sealed class CarRecorder
@@ -27,6 +29,7 @@ internal sealed class LapArchive(MiniSectorTimer minis)
         public LapFlags Flags = new(fromLine: false);
         public double? FuelStartKg;
         public double? WearStartPct;
+        public (int All, int TrackLimits)? WarningsStart;
         public Lap? Best;
         /// <summary>The latest setup seen (player only), so a lap keeps the setup it ended with.</summary>
         public SetupInfo? Setup;
@@ -81,6 +84,7 @@ internal sealed class LapArchive(MiniSectorTimer minis)
             r.Flags = new LapFlags(fromLine: prev is not null);
             r.FuelStartKg = prev is null ? null : car.FuelKg;
             r.WearStartPct = prev is null ? null : car.TyreWearAvg;
+            r.WarningsStart = prev is null ? null : (car.TotalWarnings, car.CornerCuttingWarnings);
         }
         if (setup is not null) r.Setup = setup;
 
@@ -92,6 +96,7 @@ internal sealed class LapArchive(MiniSectorTimer minis)
             if (car.DriverStatus == 2) f.In = true;
             if (car.CurrentLapInvalid) f.Invalid = true;
         }
+        if (session.SafetyCar is > 0 and < 4 && (r.Flags.SafetyCar == 0 || session.SafetyCar == 1)) r.Flags.SafetyCar = session.SafetyCar;
 
         if (car.LapDistance < 0) return;
         Sample? lastSample = r.Current.Count > 0 ? r.Current[^1] : null;
@@ -145,6 +150,11 @@ internal sealed class LapArchive(MiniSectorTimer minis)
             TyreAge = car.TyreAge,
             // Set when this lap's trap pass is the car's fastest so far.
             SpeedTrapKmh = car.SpeedTrapLap == prev.Lap && car.SpeedTrapKmh > 0 ? car.SpeedTrapKmh : null,
+            SafetyCar = f.SafetyCar,
+            // The counters only rise; a lower value means they were reset (new session).
+            Warnings = r.WarningsStart is { } w ? Math.Max(0, car.TotalWarnings - w.All) : null,
+            TrackLimitWarnings = r.WarningsStart is { } w2 ? Math.Max(0, car.CornerCuttingWarnings - w2.TrackLimits) : null,
+            Flashback = f.Flashback,
         }) with { Setup = car.IsPlayer ? r.Setup : null };
 
         if (kind == LapKind.Timed && lap.TimeMs > 0 && (r.Best is null || lap.TimeMs < r.Best.TimeMs))

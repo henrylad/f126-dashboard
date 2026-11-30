@@ -8,9 +8,9 @@ public class LapTrackerTests
     private const double Len = 2500; // 25 mini sectors of 100 m
     private const double FrameMs = 1000.0 / 30;
 
-    private static Snapshot Frame(string uid, IReadOnlyList<CarRow> cars, double sector2 = 0, double sector3 = 0) => new()
+    private static Snapshot Frame(string uid, IReadOnlyList<CarRow> cars, double sector2 = 0, double sector3 = 0, int safetyCar = 0) => new()
     {
-        Session = new SessionInfo { Uid = uid, TrackLength = (int)Len, Sector2Start = sector2, Sector3Start = sector3 },
+        Session = new SessionInfo { Uid = uid, TrackLength = (int)Len, Sector2Start = sector2, Sector3Start = sector3, SafetyCar = safetyCar },
         Cars = cars,
     };
 
@@ -226,6 +226,36 @@ public class LapTrackerTests
         Assert.True(rival.Samples.Count > 100);
         Assert.Equal(LapTracker.MiniSectors, rival.Minis.Count(m => m is not null));
         Assert.All(tracker.Laps, l => Assert.Equal(0, l.CarIdx));
+    }
+
+    [Fact]
+    public void Laps_note_the_safety_car_and_the_warnings_given_on_them()
+    {
+        var tracker = new LapTracker();
+        var warnings = 0;
+        // Three laps at 50 m/s from the line. Lap 2: VSC from 1000 m, two track-limit warnings.
+        for (var lap = 1; lap <= 3; lap++)
+        {
+            for (var f = 0; f * 50.0 / 30 < Len; f++)
+            {
+                var d = f * 50.0 / 30;
+                if (lap == 2 && f is 300 or 900) warnings++;
+                var car = new CarRow
+                {
+                    Idx = 0, IsPlayer = true, Lap = lap, LapDistance = d, CurrentLapMs = f * FrameMs, DriverStatus = 1,
+                    LastLapMs = lap > 1 ? 50_000 : 0, TotalWarnings = warnings, CornerCuttingWarnings = warnings,
+                };
+                tracker.Update(Frame("sc", [car], safetyCar: lap == 2 && d > 1000 ? 2 : 0));
+            }
+        }
+        tracker.Update(Frame("sc", [new CarRow { Idx = 0, IsPlayer = true, Lap = 4, CurrentLapMs = 10, LastLapMs = 50_000, DriverStatus = 1, TotalWarnings = 2, CornerCuttingWarnings = 2 }]));
+
+        var (lap1, lap2, lap3) = (tracker.Laps[0], tracker.Laps[1], tracker.Laps[2]);
+        Assert.Equal((0, 2, 0), (lap1.Stats.SafetyCar, lap2.Stats.SafetyCar, lap3.Stats.SafetyCar));
+        Assert.Null(lap1.Stats.Warnings); // its start was not seen
+        Assert.Equal((2, 2), (lap2.Stats.Warnings!.Value, lap2.Stats.TrackLimitWarnings!.Value));
+        Assert.Equal(0, lap3.Stats.Warnings);
+        Assert.All(tracker.Laps, l => Assert.False(l.Stats.Flashback));
     }
 
     // --- history and deltas ------------------------------------------------------

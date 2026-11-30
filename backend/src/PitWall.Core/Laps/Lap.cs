@@ -77,6 +77,13 @@ public sealed record LapStats
     /// (slipstream or dirty air), %; null on laps recorded without gaps.
     /// </summary>
     public double? TrafficPct { get; init; }
+    /// <summary>Safety car during the lap: 0 none, 1 Safety Car, 2 Virtual Safety Car, 3 formation lap.</summary>
+    public int SafetyCar { get; init; }
+    /// <summary>Warnings given during the lap, all kinds and track limits; null when the lap start was not seen.</summary>
+    public int? Warnings { get; init; }
+    public int? TrackLimitWarnings { get; init; }
+    /// <summary>A flashback rewound into this lap.</summary>
+    public bool Flashback { get; init; }
 }
 
 /// <summary>A completed lap with its sectors, stats and a trimmed telemetry trace.</summary>

@@ -67,6 +67,13 @@ export interface LapStats {
   aheadMinS?: number | null;
   /** Share of the lap within 1.5 s of a car ahead on track (slipstream or dirty air), %. */
   trafficPct?: number | null;
+  /** Safety car during the lap: 0 none, 1 Safety Car, 2 VSC, 3 formation lap. */
+  safetyCar?: number;
+  /** Warnings given during the lap (all kinds, and track limits). */
+  warnings?: number | null;
+  trackLimitWarnings?: number | null;
+  /** A flashback rewound into this lap. */
+  flashback?: boolean;
 }
 
 export interface Lap {

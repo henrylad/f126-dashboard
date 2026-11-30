@@ -19,6 +19,10 @@ public sealed record LapContext
     public int Compound { get; init; }
     public int TyreAge { get; init; }
     public double? SpeedTrapKmh { get; init; }
+    public int SafetyCar { get; init; }
+    public int? Warnings { get; init; }
+    public int? TrackLimitWarnings { get; init; }
+    public bool Flashback { get; init; }
 }
 
 public static class LapSummary
@@ -115,6 +119,10 @@ public static class LapSummary
                 PosEnd = hasGaps ? samples[^1].Pos : null,
                 AheadMinS = aheadMin is { } m ? Round(m, 2) : null,
                 TrafficPct = hasGaps ? Round(Pct(traffic), 1) : null,
+                SafetyCar = ctx.SafetyCar,
+                Warnings = ctx.Warnings,
+                TrackLimitWarnings = ctx.TrackLimitWarnings,
+                Flashback = ctx.Flashback,
             },
         };
     }
