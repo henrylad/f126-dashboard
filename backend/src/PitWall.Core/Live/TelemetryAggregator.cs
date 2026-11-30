@@ -35,6 +35,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     private MotionExPacket? _motionEx;
     private CarSetupsPacket? _setups;
     private TyreSetsPacket? _tyreSets;
+    private FinalClassificationPacket? _classification;
     private long? _lastPacketAt;
     private int? _wrongFormat;
 
@@ -74,6 +75,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
             case CarSetupsPacket p: _setups = p; break;
             case TyreSetsPacket p when p.CarIdx == header.PlayerCarIndex: _tyreSets = p; break;
             case SessionHistoryPacket p: OnSessionHistory(p); break;
+            case FinalClassificationPacket p: _classification = p; break;
             case EventPacket p:
                 _feed.Add(header.SessionTime, p, DriverName);
                 _log.Add(header.SessionTime, p, header.PlayerCarIndex, DriverName, PlaceOf);
@@ -117,6 +119,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         _motionEx = null;
         _setups = null;
         _tyreSets = null;
+        _classification = null;
         Array.Clear(_bestLapMs);
         Array.Clear(_history);
         _feed.Clear();
@@ -161,6 +164,42 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
             result.Add(new CarHistory(i, DriverName(i), _participants?.Cars[i].TeamId ?? -1, i == playerIdx, h.BestLapTimeLapNum, laps, stints));
         }
         return result;
+    }
+
+    /// <summary>The final result in finishing order; empty until the session has ended.</summary>
+    public IReadOnlyList<ClassificationRow> Classification()
+    {
+        if (_classification is not { } c) return [];
+        var playerIdx = _header?.PlayerCarIndex ?? 255;
+        var rows = new List<ClassificationRow>(c.NumCars);
+        for (var i = 0; i < Math.Min((int)c.NumCars, PacketFormat.MaxCars); i++)
+        {
+            var r = c.Cars[i];
+            if (r.Position == 0) continue;
+            var stints = new List<TyreStint>(r.NumTyreStints);
+            for (var k = 0; k < Math.Min((int)r.NumTyreStints, 8); k++)
+                stints.Add(new TyreStint(r.TyreStintsEndLaps[k], r.TyreStintsActual[k], r.TyreStintsVisual[k]));
+            rows.Add(new ClassificationRow
+            {
+                CarIdx = i,
+                Driver = DriverName(i),
+                TeamId = _participants?.Cars[i].TeamId ?? -1,
+                IsPlayer = i == playerIdx,
+                Position = r.Position,
+                Laps = r.NumLaps,
+                Grid = r.GridPosition,
+                Points = r.Points,
+                PitStops = r.NumPitStops,
+                ResultStatus = r.ResultStatus,
+                ResultReason = r.ResultReason,
+                BestLapMs = (int)r.BestLapTimeInMs,
+                TotalRaceTimeS = r.TotalRaceTime,
+                PenaltiesS = r.PenaltiesTime,
+                Penalties = r.NumPenalties,
+                Stints = stints,
+            });
+        }
+        return [.. rows.OrderBy(r => r.Position)];
     }
 
     private string DriverName(int idx)
