@@ -9,9 +9,6 @@ public sealed class EventFeed
 {
     private const int MaxEvents = 40;
 
-    private static readonly string[] SafetyCarTypes = ["", "Safety Car", "Virtual Safety Car", "Formation lap"];
-    private static readonly string[] SafetyCarPhases = ["deployed", "returning", "returned", "resume race"];
-
     private readonly List<FeedEvent> _events = [];
 
     public IReadOnlyList<FeedEvent> Events => _events;
@@ -54,12 +51,17 @@ public sealed class EventFeed
         _ => null,
     };
 
-    private static string DescribePenalty(Penalty p, Func<int, string> name) =>
-        p.Time is > 0 and < 255 ? $"Penalty — {name(p.VehicleIdx)} +{p.Time}s" : $"Penalty — {name(p.VehicleIdx)}";
+    private static string DescribePenalty(Penalty p, Func<int, string> name)
+    {
+        var why = RaceControlNames.Name(RaceControlNames.Infringements, p.InfringementType);
+        if (p.PenaltyType == 5) return $"Warning — {name(p.VehicleIdx)}: {why}";
+        var what = p.Time is > 0 and < 255 ? $"+{p.Time}s" : RaceControlNames.Name(RaceControlNames.PenaltyTypes, p.PenaltyType);
+        return $"Penalty — {name(p.VehicleIdx)} {what} ({why})";
+    }
 
     private static string? DescribeSafetyCar(SafetyCar sc) =>
-        sc.SafetyCarType < SafetyCarTypes.Length && sc.EventType < SafetyCarPhases.Length
-            ? $"{SafetyCarTypes[sc.SafetyCarType]} {SafetyCarPhases[sc.EventType]}"
+        sc.SafetyCarType is > 0 and < 4 && sc.EventType < RaceControlNames.SafetyCarPhases.Length
+            ? $"{RaceControlNames.SafetyCarTypes[sc.SafetyCarType]} {RaceControlNames.SafetyCarPhases[sc.EventType]}"
             : null;
 
     /// <summary>Seconds as m:ss.fff.</summary>
