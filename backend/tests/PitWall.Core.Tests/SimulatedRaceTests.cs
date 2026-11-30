@@ -288,6 +288,23 @@ public class SimulatedRaceTests
     }
 
     [Fact]
+    public void Finds_the_simulated_tracks_corners()
+    {
+        var (_, laps) = Run(seconds: 200);
+        var best = laps.PlayerBestLap!;
+        var corners = CornerFinder.Find(TracePoint.Of(best, laps.Detail(best.Id)), 5470);
+
+        Assert.InRange(corners.Count, 4, 25);
+        Assert.All(corners, c =>
+        {
+            Assert.True(c.EntryM <= c.ApexM && c.ApexM <= c.ExitM, $"corner {c.Number}: {c.EntryM}/{c.ApexM}/{c.ExitM}");
+            Assert.True(c.FromM <= c.EntryM && c.ExitM <= c.ToM, $"corner {c.Number} stretch");
+            Assert.True(c.MinSpeed < 300);
+        });
+        Assert.Equal(corners.Skip(1).Select(c => c.FromM), corners.SkipLast(1).Select(c => c.ToM));
+    }
+
+    [Fact]
     public void Player_laps_keep_their_setup_and_the_speed_trap_lands_on_its_lap()
     {
         var (state, laps) = Run(seconds: 200);
