@@ -89,6 +89,22 @@ public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider 
         lock (_gate) return _laps.FramesOf(sessionUid ?? _laps.SessionUid);
     }
 
+    /// <summary>
+    /// Other drivers' fastest laps with their full-rate frames, of the lap history's
+    /// session or the previous one, and a name for each car as it was in that session.
+    /// </summary>
+    public (IReadOnlyList<(Lap Lap, IReadOnlyList<FrameSample> Frames)> Laps, Func<int, string> NameOf) FieldFrames(string? sessionUid = null)
+    {
+        lock (_gate)
+        {
+            var uid = sessionUid ?? _laps.SessionUid;
+            var held = uid == _laps.SessionUid ? _held : _previousHeld?.Session?.Uid == uid ? _previousHeld : null;
+            var names = held?.Cars.ToDictionary(c => c.Idx, c => c.Name) ?? [];
+            var current = uid == _laps.SessionUid;
+            return (_laps.FieldFramesOf(uid), idx => names.TryGetValue(idx, out var n) ? n : current ? _aggregator.DriverName(idx) : $"Car {idx + 1}");
+        }
+    }
+
     public DashboardClient Connect()
     {
         var client = new DashboardClient();

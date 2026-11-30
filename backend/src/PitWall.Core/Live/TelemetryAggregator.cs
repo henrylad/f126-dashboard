@@ -365,7 +365,8 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         return [.. rows.OrderBy(r => r.Position)];
     }
 
-    private string DriverName(int idx)
+    /// <summary>A car's driver name from the participants packet, or "Car n" before it arrived.</summary>
+    public string DriverName(int idx)
     {
         var name = idx < PacketFormat.MaxCars && _participants is { } p ? p.Cars[idx].Name.ToString() : "";
         return name.Length > 0 ? name : $"Car {idx + 1}";

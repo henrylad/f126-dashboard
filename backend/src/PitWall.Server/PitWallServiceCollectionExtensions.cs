@@ -74,15 +74,25 @@ public static class PitWallServiceCollectionExtensions
         // can be tens of megabytes, so it streams.
         group.MapGet("/frames.csv", async (HttpContext context, TelemetryHub hub, string? session) =>
         {
-            var laps = hub.Frames(session);
-            context.Response.ContentType = "text/csv; charset=utf-8";
-            await using var writer = new StreamWriter(context.Response.Body, new System.Text.UTF8Encoding(false), 64 * 1024);
-            foreach (var line in FramesCsv.Lines(laps))
-            {
-                await writer.WriteAsync(line.AsMemory(), context.RequestAborted);
-                await writer.WriteAsync("\n".AsMemory(), context.RequestAborted);
-            }
+            await WriteLinesAsync(context, FramesCsv.Lines(hub.Frames(session)));
+        });
+        // Every other driver's fastest lap at the game's full rate, with a driver column.
+        group.MapGet("/field_frames.csv", async (HttpContext context, TelemetryHub hub, string? session) =>
+        {
+            var (laps, nameOf) = hub.FieldFrames(session);
+            await WriteLinesAsync(context, FramesCsv.Lines(laps, lap => nameOf(lap.CarIdx)));
         });
         return group;
+    }
+
+    private static async Task WriteLinesAsync(HttpContext context, IEnumerable<string> lines)
+    {
+        context.Response.ContentType = "text/csv; charset=utf-8";
+        await using var writer = new StreamWriter(context.Response.Body, new System.Text.UTF8Encoding(false), 64 * 1024);
+        foreach (var line in lines)
+        {
+            await writer.WriteAsync(line.AsMemory(), context.RequestAborted);
+            await writer.WriteAsync("\n".AsMemory(), context.RequestAborted);
+        }
     }
 }

@@ -57,6 +57,13 @@ public sealed class SessionChangeTests
         Assert.NotNull(previous.Held.Player);
         Assert.NotEmpty(previous.Laps.Laps);
         Assert.NotEmpty(previous.Laps.DriverBests);
+
+        // Other drivers' fastest laps at full rate, named as they were in that session.
+        var (field, nameOf) = hub.FieldFrames(ended.SessionUid);
+        Assert.Equal(previous.Laps.DriverBests.Count, field.Count);
+        Assert.All(field, f => Assert.True(f.Frames.Count > 1000));
+        Assert.DoesNotContain("Car ", nameOf(field[0].Lap.CarIdx));
+        Assert.Empty(hub.FieldFrames().Laps);
     }
 
     [Fact]
