@@ -27,6 +27,18 @@ public sealed record LapWheelStats
     /// <summary>Share of the lap with a wheel on a rumble strip, and with a wheel off the track (grass, gravel, ...), %.</summary>
     public double KerbPct { get; init; }
     public double OffTrackPct { get; init; }
+
+    /// <summary>
+    /// Car balance while cornering (over <see cref="LapDetail.CorneringG"/> lateral): the
+    /// mean front-minus-rear slip angle, degrees (above zero = understeer), and the
+    /// share of cornering spent clearly understeering or oversteering (beyond
+    /// <see cref="LapDetail.BalanceClearDeg"/>), %. Null without extended motion.
+    /// </summary>
+    public double? BalanceDeg { get; init; }
+    public double? UndersteerPct { get; init; }
+    public double? OversteerPct { get; init; }
+    /// <summary>Largest sideslip angle of the car, degrees.</summary>
+    public double? SideSlipMaxDeg { get; init; }
 }
 
 /// <summary>
@@ -55,6 +67,12 @@ public static class LapDetail
     /// <summary>Slip ratio beyond which a wheel counts as spinning or locking, %.</summary>
     public const double SlipLimitPct = 10;
 
+    /// <summary>Lateral G above which the car counts as cornering for the balance figures.</summary>
+    public const double CorneringG = 1.0;
+
+    /// <summary>A front-minus-rear slip angle beyond this is a clear understeer or oversteer, degrees.</summary>
+    public const double BalanceClearDeg = 1.0;
+
     public static bool IsKerb(float surface) => surface is 1 or 11;
 
     /// <summary>Rock, gravel, mud, sand, grass and water.</summary>
@@ -74,6 +92,8 @@ public static class LapDetail
         var slipDist = new double[4];
         double dist = 0, kerb = 0, offTrack = 0;
         double? rideFront = null, rideRear = null;
+        double corneringDist = 0, balanceSum = 0, under = 0, over = 0, sideSlip = 0;
+        var hasMotion = false;
 
         for (var i = 0; i < frames.Count; i++)
         {
@@ -98,6 +118,15 @@ public static class LapDetail
             if (onKerb) kerb += ds;
             if (off) offTrack += ds;
             // Zero means the game sent no extended motion for this frame.
+            hasMotion |= f.SlipAngle != default;
+            sideSlip = Math.Max(sideSlip, Math.Abs(f.SideSlip));
+            if (Math.Abs(f.GLat) > CorneringG)
+            {
+                corneringDist += ds;
+                balanceSum += f.Balance * ds;
+                if (f.Balance > BalanceClearDeg) under += ds;
+                if (f.Balance < -BalanceClearDeg) over += ds;
+            }
             if (f.RideFront > 0) rideFront = Math.Min(rideFront ?? double.MaxValue, f.RideFront);
             if (f.RideRear > 0) rideRear = Math.Min(rideRear ?? double.MaxValue, f.RideRear);
         }
@@ -120,6 +149,10 @@ public static class LapDetail
             RideRearMin = rideRear is { } rr ? Round(rr, 1) : null,
             KerbPct = Round(kerb / dist * 100, 1),
             OffTrackPct = Round(offTrack / dist * 100, 1),
+            BalanceDeg = hasMotion && corneringDist > 0 ? Round(balanceSum / corneringDist, 2) : null,
+            UndersteerPct = hasMotion && corneringDist > 0 ? Round(under / corneringDist * 100, 1) : null,
+            OversteerPct = hasMotion && corneringDist > 0 ? Round(over / corneringDist * 100, 1) : null,
+            SideSlipMaxDeg = hasMotion ? Round(sideSlip, 1) : null,
         };
     }
 

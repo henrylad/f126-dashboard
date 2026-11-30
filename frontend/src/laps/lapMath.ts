@@ -158,6 +158,13 @@ export interface LapWheelStats {
   /** Share of the lap with a wheel on a kerb / off the track, %. */
   kerbPct: number;
   offTrackPct: number;
+  /** Mean front-minus-rear slip angle while cornering, ° (above zero = understeer). */
+  balanceDeg?: number | null;
+  /** Share of cornering clearly understeering / oversteering, %. */
+  understeerPct?: number | null;
+  oversteerPct?: number | null;
+  /** Largest sideslip angle of the car, °. */
+  sideSlipMaxDeg?: number | null;
 }
 
 /** Short date of a lap from an earlier session, e.g. "24 Nov". */

@@ -42,6 +42,26 @@ public class LapDetailTests
         Assert.Equal(5, w.KerbPct);
         Assert.Equal(2, w.OffTrackPct);
         Assert.Null(w.RideFrontMin);
+        Assert.Null(w.BalanceDeg);
+    }
+
+    [Fact]
+    public void Measures_the_balance_while_cornering()
+    {
+        var frames = Frames((d, f) => f with
+        {
+            // Corner from 200 to 600 m: understeer (front 4°, rear 2°) on entry, oversteer (front 2°, rear 4°) after 500 m.
+            GLat = d is > 200 and <= 600 ? 3 : 0,
+            SlipAngle = d is > 200 and <= 500 ? new(2, 2, 4, 4) : d is > 500 and <= 600 ? new(-4, -4, -2, -2) : new(0.1f, 0.1f, 0.1f, 0.1f),
+            SideSlip = d == 550 ? -6.5f : 0,
+        });
+
+        var w = LapDetail.Wheels(frames)!;
+
+        Assert.Equal(1, w.BalanceDeg);       // 300 m at +2°, 100 m at −2°
+        Assert.Equal(75, w.UndersteerPct);
+        Assert.Equal(25, w.OversteerPct);
+        Assert.Equal(6.5, w.SideSlipMaxDeg);
     }
 
     [Fact]
