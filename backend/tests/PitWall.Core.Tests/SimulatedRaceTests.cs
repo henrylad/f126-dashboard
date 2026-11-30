@@ -48,6 +48,22 @@ public class SimulatedRaceTests
     }
 
     [Fact]
+    public void Keeps_every_lap_and_stint_of_every_car()
+    {
+        var history = Run(seconds: 200).State.SessionHistory();
+
+        Assert.Equal(22, history.Count);
+        var player = Assert.Single(history, h => h.IsPlayer);
+        Assert.Equal("VERSTAPPEN", player.Driver);
+        Assert.True(player.Laps.Count >= 2);
+        Assert.Equal(Enumerable.Range(1, player.Laps.Count), player.Laps.Select(l => l.Lap));
+        Assert.All(player.Laps, l => Assert.Equal(l.TimeMs, l.S1Ms + l.S2Ms + l.S3Ms));
+        Assert.All(player.Laps, l => Assert.True(l.Valid));
+        var stint = Assert.Single(player.Stints);
+        Assert.Null(stint.EndLap);
+    }
+
+    [Fact]
     public void Player_detail_carries_chassis_setup_and_lap_data()
     {
         var player = Run(seconds: 5).State.Snapshot().Player;

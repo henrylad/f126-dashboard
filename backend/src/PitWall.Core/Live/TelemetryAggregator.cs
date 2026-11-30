@@ -19,6 +19,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     private readonly EventFeed _feed = new();
     private readonly EventLog _log = new();
     private readonly int[] _bestLapMs = new int[PacketFormat.MaxCars];
+    private readonly SessionHistoryPacket?[] _history = new SessionHistoryPacket?[PacketFormat.MaxCars];
     private readonly Queue<long> _packetTimes = new();
 
     private ulong _sessionUid;
@@ -117,6 +118,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         _setups = null;
         _tyreSets = null;
         Array.Clear(_bestLapMs);
+        Array.Clear(_history);
         _feed.Clear();
         _log.Clear();
     }
@@ -124,8 +126,41 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     private void OnSessionHistory(in SessionHistoryPacket p)
     {
         if (p.CarIdx >= PacketFormat.MaxCars) return;
+        _history[p.CarIdx] = p;
         var bestLapNum = p.BestLapTimeLapNum;
         _bestLapMs[p.CarIdx] = bestLapNum is > 0 and <= 100 ? (int)p.Laps[bestLapNum - 1].LapTimeInMs : 0;
+    }
+
+    /// <summary>Every lap and tyre stint of each car the game has reported, in car order.</summary>
+    public IReadOnlyList<CarHistory> SessionHistory()
+    {
+        var playerIdx = _header?.PlayerCarIndex ?? 255;
+        var result = new List<CarHistory>();
+        for (var i = 0; i < PacketFormat.MaxCars; i++)
+        {
+            if (_history[i] is not { } h) continue;
+            var laps = new List<HistoryLap>(h.NumLaps);
+            for (var k = 0; k < Math.Min((int)h.NumLaps, 100); k++)
+            {
+                var l = h.Laps[k];
+                // The current lap is listed with no time yet.
+                if (l.LapTimeInMs == 0 && k == h.NumLaps - 1) continue;
+                laps.Add(new HistoryLap(k + 1, (int)l.LapTimeInMs,
+                    l.Sector1TimeMinutesPart * 60_000 + l.Sector1TimeMsPart,
+                    l.Sector2TimeMinutesPart * 60_000 + l.Sector2TimeMsPart,
+                    l.Sector3TimeMinutesPart * 60_000 + l.Sector3TimeMsPart,
+                    (l.LapValidBitFlags & 0x01) != 0, (l.LapValidBitFlags & 0x02) != 0,
+                    (l.LapValidBitFlags & 0x04) != 0, (l.LapValidBitFlags & 0x08) != 0));
+            }
+            var stints = new List<TyreStint>(h.NumTyreStints);
+            for (var k = 0; k < Math.Min((int)h.NumTyreStints, 8); k++)
+            {
+                var st = h.TyreStints[k];
+                stints.Add(new TyreStint(st.EndLap == 255 ? null : st.EndLap, st.TyreActualCompound, st.TyreVisualCompound));
+            }
+            result.Add(new CarHistory(i, DriverName(i), _participants?.Cars[i].TeamId ?? -1, i == playerIdx, h.BestLapTimeLapNum, laps, stints));
+        }
+        return result;
     }
 
     private string DriverName(int idx)
