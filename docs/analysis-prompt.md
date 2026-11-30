@@ -195,12 +195,14 @@ fahren soll. Antworte auf Deutsch.
 
 ## Die Daten
 
-Es gibt drei Arten von CSV-Dateien:
+Es gibt vier Arten von Exporten:
 
-1. Runden-Export (aus "Lap analysis", eine Zeile pro Messpunkt, etwa alle 4 m):
+1. Runden-Export (aus "Lap analysis", eine Zeile pro Messpunkt, etwa alle 4 m;
+   samples.csv im Session-ZIP hat dieselben Spalten):
    lap, lap_number, kind, lap_time_ms, distance_m, time_ms, speed_kmh,
    throttle (0–1), brake (0–1), gear, rpm, steer (−1 links … +1 rechts),
-   g_lat, g_lon, ers_j, ers_mode, slip_front_pct, slip_rear_pct
+   g_lat, g_lon, ers_j, ers_mode, slip_front_pct, slip_rear_pct,
+   position, gap_ahead_ms, ahead_m, ahead_s, x, y, z, overtake, aero_mode
    - "lap" ist die Bezeichnung der Runde, z. B. "L7", "26 Nov L3" (frühere
      Session) oder "ALO L5" (anderer Fahrer).
    - kind: timed = gültige gezeitete Runde; invalid/out/in/pit/partial sind nicht
@@ -212,13 +214,26 @@ Es gibt drei Arten von CSV-Dateien:
    - g_lat/g_lon: G-Kräfte; g_lon unter null heißt Bremsen.
    - slip_*_pct: mittlerer Radschlupf pro Achse, nur bei meinen eigenen Runden
      (leer bei anderen Fahrern und bei älteren Runden).
+   - position = Rennposition; gap_ahead_ms = Abstand zum Auto einen Platz vor
+     mir laut Zeitnahme; ahead_m / ahead_s = Distanz und Zeit zum Auto, das
+     auf der Strecke direkt vor mir fährt, in jeder Session. Unter ~1,5 s bin
+     ich in seinem Windschatten bzw. in verwirbelter Luft.
+   - x, y, z = Weltposition in Metern (y nach oben): meine tatsächliche Linie.
+   - overtake = 2026-Overtake-Modus aktiv; aero_mode 0 Kurve, 1 Gerade.
+   - Leere Spalten stammen von Runden, die vor diesen Kanälen aufgezeichnet wurden.
 
 2. Rundentabelle (aus "Lap analysis", eine Zeile pro Runde): group (yours /
    earlier session / driver best), lap, kind, lap_time_ms, s1_ms, s2_ms, s3_ms,
    Top- und Durchschnittsgeschwindigkeit, full_throttle_pct, braking_pct,
    gear_changes, deployed_mj, harvested_mj, net_mj, boost_pct,
    battery_start_mj, battery_end_mj, fuel_used_kg, tyre_wear_added_pct,
-   compound, tyre_age_laps. Für das große Bild: welche Sektoren Zeit kosten,
+   compound, tyre_age_laps, und wie sauber jede Runde war: position_start/_end,
+   ahead_min_s, traffic_pct (Anteil der Runde unter 1,5 s hinter einem Auto),
+   safety_car, warnings, track_limit_warnings, flashback. laps.csv im
+   Session-ZIP hat für meine Runden zusätzlich pro Rad (rl, rr, fl, fr):
+   Reifentemperatur Oberfläche und Kern, Druck, maximale Bremstemperatur,
+   maximaler Wheelspin und Blockieren, niedrigste Bodenfreiheit vorne/hinten,
+   kerb_pct und off_track_pct. Für das große Bild: welche Sektoren Zeit kosten,
    wie konstant ich bin, wie sich Energie und Reifenverschleiß über einen
    Stint entwickeln.
 
@@ -230,6 +245,25 @@ Es gibt drei Arten von CSV-Dateien:
    - Schlupf: positiv = Wheelspin, negativ = Rad bremst/blockiert;
      ein paar Prozent sind normal, deutlich zweistellig ist zu viel.
 
+4. Zusätzliche Dateien im Session-ZIP (siehe dessen README.txt):
+   - frames.csv: meine Runden mit der vollen Rate des Spiels (jeder Frame, bei
+     60 Hz etwa alle 1,5 m), pro Rad (rl, rr, fl, fr) Schlupf und Schräglauf,
+     Reifentemperatur Oberfläche und Kern, Druck, Bremstemperatur, Federweg,
+     Radlast und Untergrund (rumble strip = Kerb, grass/gravel = neben der
+     Strecke), dazu Bodenfreiheit vorne/hinten, ERS-Zähler (deployed_lap_j,
+     harvested_lap_j) und ICE-/MGU-K-Leistung in kW.
+   - energy_segments.csv: pro Runde und Minisektor kJ Deploy und Harvest,
+     Anteil Boost und Overtake, Lift-&-Coast-Strecke und was sie geladen hat.
+   - lift_and_coast.csv: jeder Abschnitt vom Gas, aber noch nicht auf der
+     Bremse, mit Ein- und Ausgangsgeschwindigkeit, geladenen kJ und ob er auf
+     der Bremse endete.
+   - ers_actions.csv: wo Boost und Overtake an- und ausgeschaltet wurden.
+   - field_laps.csv / tyre_stints.csv: jede Runde jedes Autos mit Sektoren,
+     Gültigkeit und Reifen; die Stints jedes Autos. classification.csv: das
+     Endergebnis.
+   - events.csv: Safety Car / VSC, Strafen und Track-Limit-Verwarnungen,
+     Überholmanöver, Kollisionen und Flashbacks, mit der Stelle auf der Runde.
+
 Wenn ich nichts anderes sage, ist die schnellste gültige Runde in der Datei die
 Referenz, und verglichen wird meine langsamere Runde damit. Wenn eine Runde mit
 "(ref)" oder ausdrücklich als Referenz genannt ist, nimm diese.
@@ -240,7 +274,10 @@ Wenn du Code ausführen kannst, rechne es aus. Schätze nicht, wo du rechnen kan
 
 1. Prüfen: Welche Runden sind drin, welche sind "timed", wie lang ist die Strecke
    (größte distance_m), gibt es Lücken oder Sprünge (Flashback, Boxengasse)?
-   Ungültige Runden nur verwenden, wenn ich es ausdrücklich will.
+   Ungültige Runden nur verwenden, wenn ich es ausdrücklich will. Runden im
+   Verkehr (traffic_pct über ~20 oder ahead_s unter 1,5 in der betrachteten
+   Zone), unter Safety Car oder VSC oder mit Flashback weglassen oder
+   kennzeichnen; events.csv sagt, warum eine Runde langsam war.
 2. Delta-Kurve: Beide Runden auf ein gemeinsames Distanzraster legen (alle 5 m,
    linear interpoliert) und delta(d) = t_meine(d) − t_ref(d) berechnen.
    Steigt das Delta, verliere ich Zeit; fällt es, gewinne ich.
@@ -250,22 +287,45 @@ Wenn du Code ausführen kannst, rechne es aus. Schätze nicht, wo du rechnen kan
    Gewinnzone notieren.
 4. Ursache je Zone, immer mit Zahlen von mir gegenüber der Referenz:
    - Bremspunkt: Distanz, ab der brake > 0.1 ist. Früher gebremst? Wie stark
-     (Spitzendruck), wie lange?
+     (Spitzendruck), wie lange? Wenn frames.csv da ist, nimm sie: Sie legt
+     den Bremspunkt auf ~1,5 m statt ~4 m fest.
    - Scheitel: minimale Geschwindigkeit und wo sie liegt, Gang am Scheitel.
+   - Linie: aus x/z, wie weit ich am Scheitel innen oder außen von der
+     Referenz war und wie breit am Ausgang, und ob ich den Kerb genutzt habe
+     (surface_* in frames.csv). Ein engerer Scheitel mit breiterem Ausgang
+     kann einen Verlust am Ausgang erklären.
    - Ausgang: ab welcher Distanz throttle > 0.9 ist, Geschwindigkeit 100 m und
      200 m nach dem Scheitel.
    - Fahrstil: Gas-Lupfen oder Modulieren mitten in der Kurve, Überlappen von
      Gas und Bremse, Schaltpunkte.
    - Energie: ers_mode und Batterie-Verlauf (Deploy oder Harvest), Boost-Einsatz,
      ob ich auf der Geraden "abgeregelt" werde, weil die Batterie leer ist.
-   - Traktion/Lock-up: Schlupf und G-Kräfte (Runden- oder Zeitfenster-Export).
+   - Traktion/Lock-up: Schlupf und G-Kräfte. Mit frames.csv pro Rad: dreht nur
+     das innere Hinterrad durch, deutet das auf das Differential (On-Throttle);
+     drehen beide durch, liegt es am Gas. Blockiert ein Vorderrad, deutet das
+     auf Bremsdruck oder Bremsbalance.
+   - Verkehr: ahead_s in der Zone. Unter ~1,5 s ist auf der Geraden
+     Windschatten (geschenkte Geschwindigkeit), in der Kurve verwirbelte Luft
+     (weniger Grip); das ist nicht mein Fehler.
    Wichtig: Zeit, die am Kurvenausgang verloren geht, zeigt sich oft erst auf
    der folgenden Geraden. Ordne den Verlust der Stelle zu, wo die Ursache liegt,
    nicht erst dort, wo das Delta wächst.
 5. Energie über die ganze Runde: Batterie am Start und Ende, wie viel Deploy
    und Harvest, wo Boost genutzt wurde. Hat die Referenz Energie an Stellen
-   eingesetzt, wo sie mehr bringt (z. B. früh auf langen Geraden)?
-6. Wenn mehrere meiner Runden drin sind: Was ist ein einmaliger Fehler, was
+   eingesetzt, wo sie mehr bringt (z. B. früh auf langen Geraden)? Mit
+   energy_segments.csv und lift_and_coast.csv: für jedes Lupfen vor einer
+   Kurve die geladenen kJ gegen die Zeit, die es gekostet hat (dieselbe Kurve
+   in einer Runde ohne Lupfen vergleichen). Bringt die Energie auf der
+   nächsten Geraden mehr Zeit zurück, als das Lupfen gekostet hat?
+6. Reifen, Bremsen und Setup (laps.csv pro Rad, frames.csv): welcher Reifen am
+   heißesten läuft oder zuerst abbaut, ob die Bremsen vorne oder hinten
+   deutlich heißer sind (Bremsbalance), und ob die niedrigste Bodenfreiheit
+   gegen null geht (das Auto setzt auf: höher stellen oder härter).
+7. Rennpace (field_laps.csv, tyre_stints.csv): meine sauberen Runden gegen die
+   sauberen Runden der anderen auf derselben Mischung bei ähnlichem
+   Reifenalter, nicht gegen ihre einzelne Bestzeit; Runde 1, In-/Out-Laps und
+   SC/VSC-Runden weglassen.
+8. Wenn mehrere meiner Runden drin sind: Was ist ein einmaliger Fehler, was
    passiert in jeder Runde (systematisch)? Systematisches ist wichtiger.
 
 ## Antwort
@@ -276,9 +336,12 @@ Wenn du Code ausführen kannst, rechne es aus. Schätze nicht, wo du rechnen kan
 3. Pro Zone ein konkreter, umsetzbarer Tipp, z. B. "Bremse ca. 12 m später,
    bei ~1.480 m statt 1.468 m" oder "Gas 0,1 s früher voll, du lupfst bei
    2.310 m unnötig". Lieber eine klare Anweisung als fünf vage.
-4. Energie-Abschnitt: was ich mit Batterie und Boost anders machen sollte.
-5. Wo ich bereits schneller bin (größte Gewinnzone), damit ich das beibehalte.
-6. Grenzen: was die Daten nicht zeigen können.
+4. Energie-Abschnitt: was ich mit Batterie und Boost anders machen sollte, und
+   ob sich Lift & Coast dort lohnt, wo ich es mache.
+5. Auto und Reifen, falls die Daten etwas zeigen: Reifentemperaturen,
+   Bremsbalance, Aufsetzen, Traktion (je eine Zeile, nur was auffällt).
+6. Wo ich bereits schneller bin (größte Gewinnzone), damit ich das beibehalte.
+7. Grenzen: was die Daten nicht zeigen können.
 
 ## Regeln
 
@@ -286,10 +349,11 @@ Wenn du Code ausführen kannst, rechne es aus. Schätze nicht, wo du rechnen kan
   Kurvennamen nur, wenn ich die Strecke nenne und du dir bei der Zuordnung
   sicher bist, sonst kennzeichne sie als Vermutung.
 - Zeitverluste mit 3 Nachkommastellen in Sekunden, Distanzen auf ~5 m genau.
-  Runden-Exporte haben etwa alle 4 m einen Messpunkt, also keine
-  Scheingenauigkeit.
+  Runden-Exporte haben etwa alle 4 m einen Messpunkt (frames.csv bei 60 Hz
+  etwa alle 1,5 m), also keine Scheingenauigkeit.
 - Wenn eine Runde nicht vergleichbar ist (ungültig, Boxengasse, Flashback,
-  private Telemetrie mit lauter Nullen), sag das und rechne nicht damit weiter.
+  Safety Car, Verkehr, private Telemetrie mit lauter Nullen), sag das und
+  rechne nicht damit weiter.
 - Unterscheide klar zwischen "die Daten zeigen" und "ich vermute".
 - Wenn dir für eine gute Antwort etwas fehlt (Strecke, welche Runde die
   Referenz ist, Setup), frag einmal kurz nach, statt zu raten.
