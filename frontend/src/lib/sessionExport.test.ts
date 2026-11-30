@@ -3,7 +3,7 @@ import type { CarRow, PlayerDetail, SessionField, SetupInfo, Snapshot } from '..
 import { LapView } from '../laps/lapView.ts';
 import type { LapWheelStats } from '../laps/lapMath.ts';
 import { lap, sample } from '../laps/testLaps.ts';
-import { sessionExport } from './sessionExport.ts';
+import { fetchSessionExport, sessionExport } from './sessionExport.ts';
 import { unzip } from './testZip.ts';
 
 const setup = { frontWing: 28, rearWing: 24, brakeBias: 55, tyresPressure: [21.2, 21.2, 23.1, 23.1] } as unknown as SetupInfo;
@@ -176,7 +176,36 @@ describe('sessionExport', () => {
     expect(Object.keys(unzip(sessionExport(s2, st2).data))).not.toContain('field_laps.csv');
   });
 
+  it('adds your full-rate frames when the server sent any', () => {
+    const { snap: s2, store: st2 } = fixture();
+    const frames = 'lap,distance_m\nL4,0.5\nL4,1.9\n';
+    expect(unzip(sessionExport(s2, st2, new Date(), null, frames).data)['frames.csv']).toBe(frames);
+    expect(Object.keys(unzip(sessionExport(s2, st2, new Date(), null, 'lap,distance_m\n').data))).not.toContain('frames.csv');
+  });
+
   it('ranks the speed traps', () => {
     expect(rows(files['speed_traps.csv']).map((r) => [r.rank, r.driver, r.lap])).toEqual([['1', 'NORRIS', '9'], ['2', 'VERSTAPPEN', '4']]);
+  });
+});
+
+describe('fetchSessionExport', () => {
+  const reply = (body: unknown, ok = true) => Promise.resolve({ ok, json: () => Promise.resolve(body), text: () => Promise.resolve(body) } as Response);
+
+  it('fetches the field data and frames from the server', async () => {
+    const { snap, store, field } = fixture();
+    const get = ((url: string) => reply(url.endsWith('field') ? field : 'lap\nL4\n')) as typeof fetch;
+    const files = unzip((await fetchSessionExport(snap, store, get)).data);
+    expect(Object.keys(files)).toContain('field_laps.csv');
+    expect(files['frames.csv']).toBe('lap\nL4\n');
+  });
+
+  it('still exports when the server cannot help, or is on another session', async () => {
+    const { snap, store, field } = fixture();
+    const down = (() => Promise.reject(new Error('offline'))) as typeof fetch;
+    expect(Object.keys(unzip((await fetchSessionExport(snap, store, down)).data))).toContain('laps.csv');
+    const other = ((url: string) => reply(url.endsWith('field') ? { ...field, sessionUid: 'other' } : 'lap\nL4\n')) as typeof fetch;
+    const files = Object.keys(unzip((await fetchSessionExport(snap, store, other)).data));
+    expect(files).not.toContain('field_laps.csv');
+    expect(files).not.toContain('frames.csv');
   });
 });

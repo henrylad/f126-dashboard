@@ -143,10 +143,28 @@ function eventsCsv(events: LoggedEvent[], nameOf: (idx: number) => string): stri
 interface Owned { lap: Lap; group: 'yours' | 'driver best'; driver: string; team: string; label: string }
 
 /**
+ * Fetches what only the server holds (the whole field's data and your full-rate
+ * frames) and builds the ZIP. Either part is left out when the server cannot give
+ * it, so the export still works against an older server.
+ */
+export async function fetchSessionExport(snap: Snapshot, store: LapView, get: typeof fetch = fetch, now = new Date()) {
+  const [field, frames] = await Promise.all([
+    get('/api/session/field').then((r) => (r.ok ? (r.json() as Promise<SessionField>) : null)).catch(() => null),
+    get('/api/session/frames.csv').then((r) => (r.ok ? r.text() : null)).catch(() => null),
+  ]);
+  // A session change between the dashboard's laps and this request would mix two sessions.
+  const sameSession = field && field.sessionUid === store.sessionUid;
+  return sessionExport(snap, store, now, sameSession ? field : null, sameSession ? frames : null);
+}
+
+/**
  * @param field The whole field's laps, result and events from the server (GET /api/session/field);
  *   without it the field files are left out.
+ * @param frames frames.csv from the server (GET /api/session/frames.csv): your laps at full rate.
  */
-export function sessionExport(snap: Snapshot, store: LapView, now = new Date(), field?: SessionField | null): { name: string; data: Uint8Array<ArrayBuffer> } {
+export function sessionExport(
+  snap: Snapshot, store: LapView, now = new Date(), field?: SessionField | null, frames?: string | null,
+): { name: string; data: Uint8Array<ArrayBuffer> } {
   const s = snap.session;
   const p = snap.player;
   const car = (idx: number) => snap.cars.find((c) => c.idx === idx);
@@ -239,6 +257,8 @@ export function sessionExport(snap: Snapshot, store: LapView, now = new Date(), 
     { name: 'samples.csv', text: toCsv(sampleHeader, sampleRows) },
     { name: 'speed_traps.csv', text: toCsv(['rank', 'driver', 'team', 'car_idx', 'is_player', 'speed_trap_kmh', 'lap'], trapRows) },
   ];
+  // Just a header line when no lap has kept its frames.
+  if (frames && frames.indexOf('\n') < frames.length - 1) files.push({ name: 'frames.csv', text: frames });
   const energy = mineWith('energy');
   if (energy.length) {
     files.push({
@@ -320,6 +340,15 @@ laps.csv         One row per lap. group = yours / driver best. kind = timed (cle
                  (slip ratio %), share of the lap beyond 10 % slip; lowest front and
                  rear ride height; share of the lap with a wheel on a kerb / off track.
                  setup_*: your setup at the end of that lap (empty for other drivers).
+frames.csv       Your laps at the game's full UDP rate (set it to 60 Hz in the game's
+                 telemetry settings): every frame, about one every 1.5 m at 300 km/h,
+                 so braking points are exact. Same channels as samples.csv plus
+                 session_time_s, clutch, g_vert, ERS counters (deployed_lap_j,
+                 harvested_lap_j, ice_kw, mguk_kw) and per wheel (rl, rr, fl, fr):
+                 slip ratio % and angle (deg), tyre surface and inner temperature (C),
+                 pressure (psi), brake temperature (C), suspension travel (mm), load
+                 (N) and the surface under it (kerbs = rumble strip), plus front and
+                 rear ride height (mm). Kept for your latest 40 laps and your best.
 samples.csv      Every sample of every lap above, about one every 4 m.
                  throttle/brake 0..1, steer -1 (left) .. +1 (right), g_lon < 0 = braking,
                  ers_j = battery charge in joules, ers_mode = deploy mode,
