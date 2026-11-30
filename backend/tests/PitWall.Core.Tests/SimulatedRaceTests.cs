@@ -128,4 +128,15 @@ public class SimulatedRaceTests
         Assert.All(theirs, s => Assert.Null(s.SlipRear));
         Assert.Contains(theirs, s => s.Rpm > 10_000);
     }
+
+    [Fact]
+    public void Lap_samples_carry_the_position_and_the_gaps_ahead()
+    {
+        var (_, laps) = Run(seconds: 200);
+        var theirs = laps.DriverBests().Select(l => l.Samples).ToList();
+
+        Assert.All(laps.PlayerBestLap!.Samples, s => Assert.InRange(s.Pos, 1, 22));
+        Assert.Contains(theirs, lap => lap.Any(s => s.Pos > 1 && s.GapMs > 0));
+        Assert.Contains(theirs, lap => lap.Any(s => s.AheadM is > 0 and < 200));
+    }
 }

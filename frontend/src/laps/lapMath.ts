@@ -17,6 +17,12 @@ export interface Sample {
   /** Mean slip ratio per axle in %; only on your own laps. */
   slipFront: number | null;
   slipRear: number | null;
+  /** Race position; 0 on laps recorded before positions were kept. */
+  pos?: number;
+  /** Race interval to the car one position ahead, ms (0 for the leader). */
+  gapMs?: number;
+  /** Metres to the nearest car physically ahead on track; null when none or in the pits. */
+  aheadM?: number | null;
 }
 
 /** Sample channels that are always numbers, so they can be interpolated. */

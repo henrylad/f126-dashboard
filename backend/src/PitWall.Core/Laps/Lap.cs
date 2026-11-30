@@ -10,9 +10,13 @@ namespace PitWall.Core.Laps;
 /// <param name="Steer">−1 full left … +1 full right.</param>
 /// <param name="SlipFront">Mean wheel slip ratio of the front axle in %; only the player's car has it.</param>
 /// <param name="SlipRear">Same for the rear axle.</param>
+/// <param name="Pos">Race position; 0 on laps recorded before positions were kept.</param>
+/// <param name="GapMs">Race interval to the car one position ahead, ms (0 for the leader).</param>
+/// <param name="AheadM">Metres to the nearest car physically ahead on track; null when none or in the pits.</param>
 public readonly record struct Sample(
     double D, double T, double Speed, double Throttle, double Brake, int Gear, double Ers, int Mode,
-    double Steer = 0, int Rpm = 0, double GLat = 0, double GLon = 0, double? SlipFront = null, double? SlipRear = null);
+    double Steer = 0, int Rpm = 0, double GLat = 0, double GLon = 0, double? SlipFront = null, double? SlipRear = null,
+    int Pos = 0, int GapMs = 0, double? AheadM = null);
 
 public enum MiniColour
 {

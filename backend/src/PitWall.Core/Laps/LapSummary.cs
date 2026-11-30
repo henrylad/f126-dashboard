@@ -126,7 +126,10 @@ public static class LapSummary
                 GLat: Round(s.GLat, 2),
                 GLon: Round(s.GLon, 2),
                 SlipFront: s.SlipFront is { } f ? Round(f, 1) : null,
-                SlipRear: s.SlipRear is { } r ? Round(r, 1) : null));
+                SlipRear: s.SlipRear is { } r ? Round(r, 1) : null,
+                Pos: s.Pos,
+                GapMs: s.GapMs,
+                AheadM: s.AheadM is { } a ? Round(a) : null));
         }
         return result;
     }
