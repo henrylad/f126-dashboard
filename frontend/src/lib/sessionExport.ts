@@ -78,6 +78,22 @@ function fieldLapsCsv(history: CarHistory[]): string {
   ], rows);
 }
 
+/** Each car's strategy: one row per tyre stint. */
+function stintsCsv(history: CarHistory[]): string {
+  const rows: Cell[][] = [];
+  for (const car of history) {
+    const lastLap = car.laps.at(-1)?.lap ?? null;
+    let start = 1;
+    car.stints.forEach((st, i) => {
+      const end = st.endLap ?? lastLap;
+      rows.push([car.driver, car.teamId >= 0 ? team(car.teamId).name : '', car.carIdx, car.isPlayer, i + 1,
+        compoundName(st.visualCompound), actualName(st.actualCompound), start, end, end === null ? null : end - start + 1, st.endLap === null]);
+      if (st.endLap !== null) start = st.endLap + 1;
+    });
+  }
+  return toCsv(['driver', 'team', 'car_idx', 'is_player', 'stint', 'compound', 'actual_compound', 'start_lap', 'end_lap', 'laps', 'running'], rows);
+}
+
 interface Owned { lap: Lap; group: 'yours' | 'driver best'; driver: string; team: string; label: string }
 
 /**
@@ -210,7 +226,10 @@ export function sessionExport(snap: Snapshot, store: LapView, now = new Date(), 
       ),
     });
   }
-  if (field?.history.length) files.push({ name: 'field_laps.csv', text: fieldLapsCsv(field.history) });
+  if (field?.history.length) {
+    files.push({ name: 'field_laps.csv', text: fieldLapsCsv(field.history) });
+    files.push({ name: 'tyre_stints.csv', text: stintsCsv(field.history) });
+  }
   if (p?.tyreSets) {
     files.push({
       name: 'tyre_sets.csv',
@@ -283,6 +302,9 @@ field_laps.csv   Every lap of every car this session as the game timed it (not j
                  their best): lap time, sectors, which were valid, whether it is the
                  car's best, and the tyre stint, compound and laps on that set. Compare
                  your race pace with theirs, lap by lap.
+tyre_stints.csv  Every car's strategy: one row per tyre stint with compound, first and
+                 last lap and length (running = still on that set; end_lap is then the
+                 last completed lap).
 tyre_sets.csv    Your tyre sets for the weekend (when the game sent them):
                  wear, laps left, lap time against the fitted set.
 

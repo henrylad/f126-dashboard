@@ -69,7 +69,7 @@ describe('sessionExport', () => {
   });
 
   it('contains the session, laps, samples and speed traps with a README', () => {
-    expect(Object.keys(files)).toEqual(['README.txt', 'session.csv', 'laps.csv', 'samples.csv', 'speed_traps.csv', 'energy_segments.csv', 'lift_and_coast.csv', 'ers_actions.csv', 'field_laps.csv']);
+    expect(Object.keys(files)).toEqual(['README.txt', 'session.csv', 'laps.csv', 'samples.csv', 'speed_traps.csv', 'energy_segments.csv', 'lift_and_coast.csv', 'ers_actions.csv', 'field_laps.csv', 'tyre_stints.csv']);
   });
 
   it('writes the session facts and the current setup', () => {
@@ -134,6 +134,14 @@ describe('sessionExport', () => {
     expect(laps[1]).toMatchObject({ driver: 'VERSTAPPEN', team: 'Red Bull Racing', lap: '2', lap_time_ms: '82700', s3_ms: '25700', is_best: 'true', stint: '1', compound: 'medium', laps_on_set: '2' });
     expect(laps[2]).toMatchObject({ lap: '3', stint: '2', compound: 'hard', actual_compound: 'C3', laps_on_set: '1' });
     expect(laps[4]).toMatchObject({ driver: 'NORRIS', lap: '2', valid: 'false', is_best: 'false', compound: 'soft' });
+  });
+
+  it('writes each car\'s strategy stint by stint', () => {
+    expect(rows(files['tyre_stints.csv']).map((r) => [r.driver, r.stint, r.compound, r.start_lap, r.end_lap, r.laps, r.running])).toEqual([
+      ['VERSTAPPEN', '1', 'medium', '1', '2', '2', 'false'],
+      ['VERSTAPPEN', '2', 'hard', '3', '3', '1', 'true'],
+      ['NORRIS', '1', 'soft', '1', '2', '2', 'true'],
+    ]);
   });
 
   it('leaves out the field files without the server\'s field data', () => {
