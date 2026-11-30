@@ -61,15 +61,26 @@ The UDP parser is written from scratch (`backend/src/PitWall.Telemetry`) for
   **Export session (ZIP)** downloads everything from the current session in one click, with a
   README describing each column:
   - every lap with all samples, sectors and mini sectors, stats, speed traps and the setup it
-    was driven with, plus how clean it was (traffic, positions, safety car, warnings);
+    was driven with, plus how clean it was (traffic, positions, safety car, yellow and blue
+    flags, warnings) and each tyre's wear, damage and blistering;
   - **your laps at the game's full rate** (`frames.csv`, every frame at 60 Hz) with every
     wheel: slip, tyre surface and carcass temperatures, pressures, brake temperatures,
-    suspension, loads, surface (kerbs) and ride height; and a per-wheel summary per lap;
-  - energy per mini sector, every lift-and-coast stretch and every Boost / overtake switch;
-  - **every lap of every car** with their tyre stints, the final classification, and every
-    race-control event (safety car, VSC, penalties, track-limit warnings, overtakes,
-    collisions, flashbacks) with where it happened;
-  - your tyre sets and the session conditions.
+    suspension, loads, forces, camber, surface (kerbs) and ride height; your settings and
+    the flag shown; and the **car's balance** (front vs rear slip angle, sideslip, yaw
+    rate), with an understeer/oversteer summary per lap;
+  - **every other driver's fastest lap at full rate** too (`field_frames.csv`);
+  - **every corner**, found automatically: braking point, minimum speed, exit speed,
+    time and balance for every lap, your best and consistency per corner, and the
+    theoretical best lap;
+  - energy per mini sector, every lift-and-coast stretch, every Boost / overtake switch,
+    and every setting you changed (brake bias, fuel mix, TC, ABS) with where;
+  - **every lap of every car** with their tyre stints, fuel-corrected race pace and tyre
+    degradation per stint, pit stops (lane and stationary time), damage as it happened,
+    their tyre sets, the final classification, and every race-control event (safety car,
+    VSC, penalties, track-limit warnings, overtakes, collisions, flashbacks) with where it
+    happened;
+  - how the conditions changed over the session (weather, temperatures, rain, yellow-flag
+    zones), your assists and the session rules, your tyre sets.
 - A **lap library**: every clean timed lap is kept in a SQLite file (`data/pitwall.db`), so
   the next session on the same track can be measured against your all-time best.
 - An **analysis prompt** for Claude ([docs/analysis-prompt.md](docs/analysis-prompt.md)):
@@ -148,10 +159,19 @@ dotnet run -- --sim --save-laps        # the simulator keeps none unless asked
 The simulator never writes to the lap library by default, so its laps can't mix with
 your real ones.
 
-The session export also uses two endpoints you can call yourself: `GET /api/session/field`
-(every car's laps and stints, the final classification and the event log as JSON) and
-`GET /api/session/frames.csv` (your laps at full rate). Full-rate frames are kept in memory
-for your latest 40 laps plus your best (about 1 MB per lap at 60 Hz).
+The session export also uses endpoints you can call yourself, each taking `?session=<uid>`
+for the session before the current one:
+
+| Endpoint | What |
+|---|---|
+| `GET /api/session/field` | every car's laps, stints, pit stops, damage, tyre sets, the conditions, settings, result and event log (JSON) |
+| `GET /api/session/frames.csv` | your laps at full rate |
+| `GET /api/session/field_frames.csv` | every other driver's fastest lap at full rate |
+| `GET /api/session/corners.csv`, `corner_summary.csv` | every lap through every corner; each corner's best, consistency and the theoretical best |
+| `GET /api/session/previous` | the previous session's laps, for exporting it |
+
+Full-rate frames are kept in memory for your latest 40 laps plus your best, and for each
+other driver's fastest lap (about 2 MB per lap at 60 Hz).
 
 ## Layout
 
@@ -179,6 +199,8 @@ buffer and CSV export; `npm run typecheck` checks the rest.
   and velocity are shown in the game's own units.
 - The final classification (packet 8) follows the 2026 layout of a reference parser (46 bytes
   per car, 24 cars) and hasn't been checked against a real capture yet.
+- Fuel-corrected lap times use 0.03 s per kg, a rule of thumb; the game doesn't publish its
+  figure. Other cars' fuel loads are estimated from yours.
 - The distance to the car ahead on track is measured along lap distance, so a car in the pit
   lane right next to the track never counts, and cars side by side read as 0 m apart.
 
