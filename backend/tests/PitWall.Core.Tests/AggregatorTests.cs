@@ -209,6 +209,23 @@ public class AggregatorTests
     }
 
     [Fact]
+    public void Reports_the_sessions_assists_and_rules()
+    {
+        var state = new TelemetryAggregator(TelemetrySource.Udp, TimeProvider.System);
+        Assert.Null(state.Field().Settings);
+
+        state.Ingest(PacketCodec.Encode(new SessionPacket
+        {
+            Header = Header(PacketId.Session), TrackLength = 5000, TractionControlAssist = 1, AntiLockBrakesAssist = 1,
+            GearboxAssist = 1, DynamicRacingLine = 1, AiDifficulty = 95, NumSafetyCarPeriods = 2,
+        }));
+
+        var settings = state.Field().Settings!;
+        Assert.Equal((1, 1, 1, 1, 95, 2), (settings.TractionControlAssist, settings.AbsAssist, settings.GearboxAssist,
+            settings.DynamicRacingLine, settings.AiDifficulty, settings.SafetyCarPeriods));
+    }
+
+    [Fact]
     public void Has_no_classification_before_the_session_ends() =>
         Assert.Empty(new TelemetryAggregator(TelemetrySource.Udp, TimeProvider.System).Classification());
 }

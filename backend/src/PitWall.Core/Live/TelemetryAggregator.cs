@@ -61,6 +61,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
             Damage = [.. _damageLog.Events],
             PitStops = [.. _pitStops.Stops],
             Conditions = [.. _conditions.Samples],
+            Settings = _session is { } ss ? BuildSettings(ss) : null,
             TyreSets = [.. Enumerable.Range(0, PacketFormat.MaxCars)
                 .Where(i => _fieldTyreSets[i] is not null)
                 .Select(i => new CarTyreSets(i, BuildTyreSets(_fieldTyreSets[i]!.Value)))],
@@ -369,6 +370,42 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         var name = idx < PacketFormat.MaxCars && _participants is { } p ? p.Cars[idx].Name.ToString() : "";
         return name.Length > 0 ? name : $"Car {idx + 1}";
     }
+
+    private static SessionSettings BuildSettings(in SessionPacket s) => new()
+    {
+        SteeringAssist = s.SteeringAssist,
+        BrakingAssist = s.BrakingAssist,
+        GearboxAssist = s.GearboxAssist,
+        AbsAssist = s.AntiLockBrakesAssist,
+        TractionControlAssist = s.TractionControlAssist,
+        PitAssist = s.PitAssist,
+        PitReleaseAssist = s.PitReleaseAssist,
+        ErsAssist = s.ErsAssist,
+        DynamicRacingLine = s.DynamicRacingLine,
+        DynamicRacingLineType = s.DynamicRacingLineType,
+        AiDifficulty = s.AiDifficulty,
+        ForecastAccuracy = s.ForecastAccuracy,
+        GameMode = s.GameMode,
+        RuleSet = s.RuleSet,
+        EqualCarPerformance = s.EqualCarPerformance,
+        RecoveryMode = s.RecoveryMode,
+        FlashbackLimit = s.FlashbackLimit,
+        SurfaceType = s.SurfaceType,
+        LowFuelMode = s.LowFuelMode,
+        RaceStarts = s.RaceStarts,
+        TyreTemperature = s.TyreTemperature,
+        PitLaneTyreSim = s.PitLaneTyreSim,
+        CarDamage = s.CarDamage,
+        CarDamageRate = s.CarDamageRate,
+        Collisions = s.Collisions,
+        CornerCuttingStringency = s.CornerCuttingStringency,
+        ParcFermeRules = s.ParcFermeRules,
+        SafetyCarSetting = s.SafetyCar,
+        RedFlags = s.RedFlags,
+        SafetyCarPeriods = s.NumSafetyCarPeriods,
+        VirtualSafetyCarPeriods = s.NumVirtualSafetyCarPeriods,
+        RedFlagPeriods = s.NumRedFlagPeriods,
+    };
 
     private (int Compound, int Age) TyresOf(int idx) =>
         idx < PacketFormat.MaxCars && _status is { } st ? (st.Cars[idx].VisualTyreCompound, st.Cars[idx].TyresAgeLaps) : (0, 0);
