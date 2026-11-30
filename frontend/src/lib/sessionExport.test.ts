@@ -135,6 +135,14 @@ describe('sessionExport', () => {
     }]);
   });
 
+  it('writes the lists of your laps recorded by frame even when nothing happened', () => {
+    const { snap: s2, store: st2 } = fixture();
+    st2.laps = st2.laps.map((l) => ({ ...l, coasts: [], ersActions: [] }));
+    const out = unzip(sessionExport(s2, st2).data);
+    expect(out['lift_and_coast.csv'].trim().split('\n')).toHaveLength(1);
+    expect(out['ers_actions.csv'].trim().split('\n')).toHaveLength(1);
+  });
+
   it('lists where you switched Boost and overtake mode', () => {
     expect(rows(files['ers_actions.csv'])).toEqual([
       { lap: 'L4', lap_number: '4', kind: 'timed', lap_time_ms: '82700', distance_m: '4210.5', time_ms: '61250', action: 'overtake on', battery_mj: '2.15' },

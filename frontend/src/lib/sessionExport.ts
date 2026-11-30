@@ -255,7 +255,8 @@ function sessionFiles(
     .sort((a, b) => b.speedTrapKmh - a.speedTrapKmh)
     .map((c, i): Cell[] => [i + 1, c.name, c.teamId >= 0 ? team(c.teamId).name : '', c.idx, c.isPlayer, c.speedTrapKmh, c.speedTrapLap === 255 ? null : c.speedTrapLap]);
 
-  const mineWith = <K extends 'energy' | 'coasts' | 'ersActions'>(k: K) => laps.filter((o) => o.group === 'yours' && o.lap[k]?.length);
+  // Laps recorded by frame have these lists even when empty ("no lift and coast" is a finding too).
+  const mineWith = <K extends 'energy' | 'coasts' | 'ersActions'>(k: K) => laps.filter((o) => o.group === 'yours' && Array.isArray(o.lap[k]));
   const lapCells = (o: Owned): Cell[] => [o.label, o.lap.lap, o.lap.kind, o.lap.timeMs];
   const kj = (j: number) => j / 1000;
 
