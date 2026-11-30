@@ -22,7 +22,7 @@ public class CornerTests
             else if (d >= 2300 && d < 2400) { speed = 300 - (d - 2300) * 1.5; throttle = 0.5; steer = 0.2; }
             else if (d >= 2400 && d < 2450) { speed = 150 + (d - 2400) * 3; throttle = 0.8; steer = 0.2; }
             if (points.Count > 0) t += 5 / (speed / 3.6) * 1000 * timeScale;
-            points.Add(new TracePoint(d, t, speed, throttle, brake, (int)(speed / 40) + 1, steer, Math.Abs(steer) * 10));
+            points.Add(new TracePoint(d, t, speed, throttle, brake, (int)(speed / 40) + 1, steer, Math.Abs(steer) * 15));
         }
         return points;
     }
@@ -48,5 +48,66 @@ public class CornerTests
         Assert.Equal((900 + 2300) / 2.0, corners[0].ToM);
         Assert.Equal(corners[0].ToM, corners[1].FromM);
         Assert.Equal(3000, corners[1].ToM);
+    }
+
+    [Fact]
+    public void Measures_how_a_lap_took_a_corner()
+    {
+        var reference = Lap();
+        var corner = CornerFinder.Find(reference, 3000)[0];
+
+        var m = CornerMeasure.Measure(corner, Lap(brakeAt: 670, minSpeed: 110))!;
+
+        Assert.Equal((670, 670), (m.BrakeM!.Value, m.LiftM!.Value));
+        Assert.Equal(0.9, m.BrakePeak);
+        Assert.Equal((800, 110), (m.ApexM, m.MinKmh));
+        Assert.Equal(900, m.ThrottleOnM);
+        Assert.Equal(210, m.ExitKmh);
+        Assert.True(m.CornerMs < CornerMeasure.Measure(corner, reference)!.CornerMs);
+        Assert.Null(m.BalanceMid);
+    }
+
+    [Fact]
+    public void Says_when_a_corner_was_only_a_lift()
+    {
+        var corners = CornerFinder.Find(Lap(), 3000);
+
+        var m = CornerMeasure.Measure(corners[1], Lap())!;
+
+        Assert.Null(m.BrakeM);
+        Assert.Equal(2300, m.LiftM);
+    }
+
+    [Fact]
+    public void Stretch_times_add_up_to_the_lap_time()
+    {
+        var lap = Lap();
+        var corners = CornerFinder.Find(lap, 3000);
+
+        var total = corners.Sum(c => CornerMeasure.Measure(c, lap)!.StretchMs!.Value);
+
+        Assert.InRange(total, lap[^1].T - 2, lap[^1].T + 2);
+    }
+
+    [Fact]
+    public void Skips_a_lap_that_does_not_cover_the_corner()
+    {
+        var corner = CornerFinder.Find(Lap(), 3000)[1];
+
+        Assert.Null(CornerMeasure.Measure(corner, [.. Lap().Where(p => p.D < 2000)]));
+    }
+
+    [Fact]
+    public void Splits_the_balance_into_entry_apex_and_exit()
+    {
+        // Understeer (2°) into the apex, neutral at it, oversteer (−1.5°) on the way out.
+        var lap = Lap().Select(p => p with { Balance = p.D < 800 ? 2 : p.D == 800 ? 0 : -1.5 }).ToList();
+        var corner = CornerFinder.Find(lap, 3000)[0];
+
+        var m = CornerMeasure.Measure(corner, lap)!;
+
+        Assert.Equal(2, m.BalanceEntry);
+        Assert.InRange(m.BalanceMid!.Value, -0.6, 0.6);
+        Assert.Equal(-1.5, m.BalanceExit);
     }
 }

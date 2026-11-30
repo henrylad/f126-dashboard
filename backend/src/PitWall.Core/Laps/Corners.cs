@@ -90,3 +90,75 @@ public static class CornerFinder
         return result;
     }
 }
+
+/// <summary>How one lap took one corner.</summary>
+/// <param name="BrakeM">Where the lap first braked (over 10 %) for the corner; null if it only lifted.</param>
+/// <param name="BrakePeak">Highest brake pressure, 0..1.</param>
+/// <param name="LiftM">Where the lap first came off full throttle (below 90 %) for the corner.</param>
+/// <param name="ApexM">The lap's own slowest point in the corner.</param>
+/// <param name="ThrottleOnM">Where the lap was back over 90 % throttle after its apex.</param>
+/// <param name="ExitKmh">Speed at the corner's exit point (the reference lap's full-throttle point).</param>
+/// <param name="CornerMs">Time from the corner's entry to its exit point.</param>
+/// <param name="StretchMs">Time over the whole stretch the corner owns; these add up to the lap time.</param>
+/// <param name="BalanceEntry">Mean front-minus-rear slip angle, degrees, on entry (to the apex), around the apex (±15 m) and on exit; null without extended motion.</param>
+public sealed record CornerMetrics(
+    Corner Corner, double? BrakeM, double BrakePeak, double? LiftM, double ApexM, double MinKmh, int ApexGear,
+    double? ThrottleOnM, double? ExitKmh, double? CornerMs, double? StretchMs,
+    double? BalanceEntry, double? BalanceMid, double? BalanceExit);
+
+public static class CornerMeasure
+{
+    /// <summary>Lateral G above which a point counts as cornering for the balance figures.</summary>
+    private const double CorneringG = 1.0;
+
+    /// <summary>Measures one lap through one corner; null when the lap doesn't cover the corner.</summary>
+    public static CornerMetrics? Measure(Corner c, IReadOnlyList<TracePoint> lap)
+    {
+        if (lap.Count < 2 || lap[0].D > c.EntryM || lap[^1].D < c.ExitM) return null;
+        IEnumerable<TracePoint> Between(double from, double to) => lap.Where(p => p.D >= from && p.D <= to);
+
+        var approach = Between(c.FromM, c.ApexM + 30).ToList();
+        double? brakeM = approach.FirstOrDefault(p => p.Brake > 0.1) is { D: var bd } bp && bp.Brake > 0.1 ? bd : null;
+        double? liftM = approach.FirstOrDefault(p => p.Throttle < 0.9) is { D: var ld } lp && lp.Throttle < 0.9 ? ld : null;
+        var brakePeak = approach.Count > 0 ? approach.Max(p => p.Brake) : 0;
+
+        var core = Between(Math.Max(c.FromM, c.EntryM - 50), Math.Min(c.ToM, c.ExitM + 50)).ToList();
+        if (core.Count == 0) return null;
+        var apex = core.MinBy(p => p.Speed);
+        double? throttleOn = lap.FirstOrDefault(p => p.D >= apex.D && p.Throttle >= 0.9) is { D: var td } tp && tp.Throttle >= 0.9 ? td : null;
+
+        double? Mean(Func<TracePoint, bool> where)
+        {
+            var pts = lap.Where(p => where(p) && p.Balance is not null && Math.Abs(p.GLat) > CorneringG).ToList();
+            return pts.Count > 0 ? Math.Round(pts.Average(p => p.Balance!.Value), 2) : null;
+        }
+
+        return new CornerMetrics(
+            c, brakeM is { } b ? Math.Round(b, 1) : null, Math.Round(brakePeak, 2), liftM is { } l ? Math.Round(l, 1) : null,
+            Math.Round(apex.D, 1), Math.Round(apex.Speed, 1), apex.Gear, throttleOn is { } t ? Math.Round(t, 1) : null,
+            At(lap, c.ExitM, p => p.Speed) is { } exit ? Math.Round(exit, 1) : null,
+            Span(lap, c.EntryM, c.ExitM), Span(lap, c.FromM, c.ToM),
+            Mean(p => p.D >= c.EntryM && p.D < apex.D), Mean(p => Math.Abs(p.D - apex.D) <= 15), Mean(p => p.D > apex.D && p.D <= c.ExitM));
+    }
+
+    /// <summary>Time between two lap distances, ms; null outside the lap.</summary>
+    private static double? Span(IReadOnlyList<TracePoint> lap, double from, double to) =>
+        At(lap, from, p => p.T) is { } a && At(lap, Math.Min(to, lap[^1].D), p => p.T) is { } b && lap[^1].D >= to - 5
+            ? Math.Round(b - a) : null;
+
+    /// <summary>A channel at a lap distance, linearly interpolated; null outside the lap.</summary>
+    public static double? At(IReadOnlyList<TracePoint> lap, double d, Func<TracePoint, double> channel)
+    {
+        if (lap.Count == 0 || d < lap[0].D - 5 || d > lap[^1].D) return null;
+        if (d <= lap[0].D) return channel(lap[0]);
+        int lo = 0, hi = lap.Count - 1;
+        while (hi - lo > 1)
+        {
+            var mid = (lo + hi) >> 1;
+            if (lap[mid].D <= d) lo = mid; else hi = mid;
+        }
+        TracePoint a = lap[lo], b = lap[hi];
+        var f = b.D == a.D ? 0 : (d - a.D) / (b.D - a.D);
+        return channel(a) + (channel(b) - channel(a)) * f;
+    }
+}
