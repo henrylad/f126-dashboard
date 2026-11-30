@@ -82,6 +82,12 @@ public static class PitWallServiceCollectionExtensions
             var (laps, nameOf) = hub.FieldFrames(session);
             await WriteLinesAsync(context, FramesCsv.Lines(laps, lap => nameOf(lap.CarIdx)));
         });
+        // The corners found on your fastest lap, and how every lap took each of them.
+        group.MapGet("/corners.csv", (HttpContext context, TelemetryHub hub, string? session) =>
+            WriteLinesAsync(context, CornersCsv.Build(hub.Corners(session)).Corners));
+        // Each corner over your timed laps: best, consistency and the theoretical best lap.
+        group.MapGet("/corner_summary.csv", (HttpContext context, TelemetryHub hub, string? session) =>
+            WriteLinesAsync(context, CornersCsv.Build(hub.Corners(session)).Summary));
         return group;
     }
 

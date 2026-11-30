@@ -67,6 +67,28 @@ public sealed class SessionChangeTests
     }
 
     [Fact]
+    public void Exports_every_lap_through_every_corner()
+    {
+        var hub = Hub();
+        Drive(hub, new RaceSimulator(new Random(1)), seconds: 200);
+
+        var (corners, summary) = Export.CornersCsv.Build(hub.Corners());
+
+        static Dictionary<string, string> Row(string header, string line) =>
+            header.Split(',').Zip(line.Split(',')).ToDictionary(p => p.First, p => p.Second);
+        var rows = corners.Skip(1).Select(l => Row(corners[0], l)).ToList();
+        Assert.NotEmpty(rows);
+        // The reference lap is your fastest: it has no delta to itself.
+        Assert.Contains(rows, r => r["driver"] == "" && r["stretch_delta_ms"] == "0");
+        Assert.Contains(rows, r => r["driver"] != "" && r["lap"].StartsWith(r["driver"], StringComparison.Ordinal));
+        Assert.Contains(rows, r => r["balance_apex_deg"] != "");
+        var best = Row(summary[0], summary[^1]);
+        Assert.Equal("theoretical best", best["corner"]);
+        Assert.NotEqual("", best["best_stretch_ms"]);
+        Assert.Equal(summary.Count - 2, rows.Select(r => r["corner"]).Distinct().Count());
+    }
+
+    [Fact]
     public void There_is_no_previous_session_before_the_first_one_ends()
     {
         var hub = Hub();

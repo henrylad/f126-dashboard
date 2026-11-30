@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using PitWall.Core.Laps;
 using PitWall.Core.Live;
 using PitWall.Server.Configuration;
+using PitWall.Server.Export;
 using PitWall.Server.Storage;
 
 namespace PitWall.Server.Realtime;
@@ -102,6 +103,19 @@ public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider 
             var names = held?.Cars.ToDictionary(c => c.Idx, c => c.Name) ?? [];
             var current = uid == _laps.SessionUid;
             return (_laps.FieldFramesOf(uid), idx => names.TryGetValue(idx, out var n) ? n : current ? _aggregator.DriverName(idx) : $"Car {idx + 1}");
+        }
+    }
+
+    /// <summary>Everything the corner export needs for a session: the laps with their frames, the track length and the names.</summary>
+    public CornersCsv.Input Corners(string? sessionUid = null)
+    {
+        lock (_gate)
+        {
+            var uid = sessionUid ?? _laps.SessionUid;
+            var held = uid == _laps.SessionUid ? _held : _previousHeld?.Session?.Uid == uid ? _previousHeld : null;
+            var names = held?.Cars.ToDictionary(c => c.Idx, c => c.Name) ?? [];
+            var (mine, field) = _laps.LapsOf(uid);
+            return new CornersCsv.Input(mine, field, held?.Session?.TrackLength ?? 0, idx => names.TryGetValue(idx, out var n) ? n : $"Car {idx + 1}");
         }
     }
 

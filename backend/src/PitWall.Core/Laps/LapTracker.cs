@@ -135,6 +135,20 @@ public sealed class LapTracker
         Current = [],
     };
 
+    /// <summary>
+    /// Your laps and the other drivers' fastest of this session or the previous one,
+    /// each with its full-rate frames when they were kept. Empty for other sessions.
+    /// </summary>
+    public (IReadOnlyList<(Lap Lap, IReadOnlyList<FrameSample>? Frames)> Mine, IReadOnlyList<(Lap Lap, IReadOnlyList<FrameSample>? Frames)> Field) LapsOf(string sessionUid)
+    {
+        var (archive, playerIdx) = sessionUid == SessionUid ? (_archive, PlayerIdx)
+            : _previous is { } p && p.Uid == sessionUid ? (p.Archive, p.PlayerIdx)
+            : (null, -1);
+        if (archive is null) return ([], []);
+        return ([.. archive.Laps.Select(l => (l, archive.Detail(l.Id)))],
+            [.. archive.Bests(exceptCarIdx: playerIdx).Select(l => (l, archive.Detail(l.Id)))]);
+    }
+
     /// <summary>Other drivers' fastest laps with their full-rate frames, of this session or the previous one.</summary>
     public IReadOnlyList<(Lap Lap, IReadOnlyList<FrameSample> Frames)> FieldFramesOf(string sessionUid) =>
         sessionUid == SessionUid ? _archive.BestFrames(exceptCarIdx: PlayerIdx)
