@@ -27,6 +27,10 @@ export interface Sample {
   x?: number;
   y?: number;
   z?: number;
+  /** 2026 overtake mode active. */
+  ot?: boolean;
+  /** Active aero: 0 corner mode, 1 straight mode. */
+  aero?: number;
 }
 
 /** Sample channels that are always numbers, so they can be interpolated. */

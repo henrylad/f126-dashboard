@@ -133,7 +133,9 @@ public static class LapSummary
                 // Centimetres are plenty to compare lines.
                 X: Round(s.X, 2),
                 Y: Round(s.Y, 2),
-                Z: Round(s.Z, 2)));
+                Z: Round(s.Z, 2),
+                Ot: s.Ot,
+                Aero: s.Aero));
         }
         return result;
     }

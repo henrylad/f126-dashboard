@@ -141,6 +141,17 @@ public class SimulatedRaceTests
     }
 
     [Fact]
+    public void Lap_samples_show_active_aero_and_overtake_mode()
+    {
+        var (_, laps) = Run(seconds: 200);
+        var all = laps.DriverBests().Append(laps.PlayerBestLap!).SelectMany(l => l.Samples).ToList();
+
+        Assert.Contains(all, s => s.Aero == 1);
+        Assert.Contains(all, s => s.Aero == 0);
+        Assert.Contains(all, s => s.Ot);
+    }
+
+    [Fact]
     public void Lap_samples_trace_the_cars_line_in_world_coordinates()
     {
         var (_, laps) = Run(seconds: 200);
