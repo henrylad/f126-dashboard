@@ -117,6 +117,7 @@ public static class LapSummary
                 ErsStartJ = samples.Count > 0 ? samples[0].Ers : 0,
                 ErsEndJ = samples.Count > 0 ? samples[^1].Ers : 0,
                 FuelUsedKg = ctx.FuelStartKg - ctx.FuelEndKg,
+                FuelStartKg = ctx.FuelStartKg is { } fuel ? Round(fuel, 2) : null,
                 WearDeltaPct = ctx.WearEndPct - ctx.WearStartPct,
                 Compound = ctx.Compound,
                 TyreAge = ctx.TyreAge,

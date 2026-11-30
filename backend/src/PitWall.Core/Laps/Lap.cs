@@ -58,6 +58,8 @@ public sealed record LapStats
     public double ErsStartJ { get; init; }
     public double ErsEndJ { get; init; }
     public double? FuelUsedKg { get; init; }
+    /// <summary>Fuel in the tank when the lap started, kg; null when the lap start wasn't seen.</summary>
+    public double? FuelStartKg { get; init; }
     public double? WearDeltaPct { get; init; }
     public int Compound { get; init; }
     public int TyreAge { get; init; }

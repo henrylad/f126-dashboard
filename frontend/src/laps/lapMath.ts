@@ -54,6 +54,8 @@ export interface LapStats {
   ersStartJ: number;
   ersEndJ: number;
   fuelUsedKg: number | null;
+  /** Fuel in the tank at the lap's start, kg. */
+  fuelStartKg?: number | null;
   wearDeltaPct: number | null;
   compound: number;
   tyreAge: number;

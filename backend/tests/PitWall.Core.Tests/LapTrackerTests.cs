@@ -208,6 +208,7 @@ public class LapTrackerTests
             Assert.InRange(lap.Stats.HarvestedJ, 1.23e6, 1.27e6);
             Assert.InRange(lap.Stats.AvgSpeed!.Value, 179.5, 180.5);
             Assert.InRange(lap.Stats.FuelUsedKg!.Value, 1, 2);
+            Assert.InRange(lap.Stats.FuelStartKg!.Value, 40, 50);
             Assert.True(lap.Samples.Count < 700, "trace is trimmed for history");
         }
     }
