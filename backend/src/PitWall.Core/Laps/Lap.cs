@@ -67,6 +67,16 @@ public sealed record LapStats
     /// so it is known only on laps that set a new fastest pass for the car.
     /// </summary>
     public double? SpeedTrapKmh { get; init; }
+    /// <summary>Race position at the first and last sample; null on laps recorded without positions.</summary>
+    public int? PosStart { get; init; }
+    public int? PosEnd { get; init; }
+    /// <summary>Closest time gap to a car ahead on track during the lap, s; null when no car was ahead.</summary>
+    public double? AheadMinS { get; init; }
+    /// <summary>
+    /// Share of the lap driven within <see cref="LapSummary.TrafficGapS"/> of a car ahead on track
+    /// (slipstream or dirty air), %; null on laps recorded without gaps.
+    /// </summary>
+    public double? TrafficPct { get; init; }
 }
 
 /// <summary>A completed lap with its sectors, stats and a trimmed telemetry trace.</summary>

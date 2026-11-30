@@ -60,6 +60,13 @@ export interface LapStats {
   gearChanges: number;
   /** This lap's speed-trap speed; only known when it set the car's fastest pass so far. */
   speedTrapKmh?: number | null;
+  /** Race position at the start and end of the lap. */
+  posStart?: number | null;
+  posEnd?: number | null;
+  /** Closest time gap to a car ahead on track during the lap, s. */
+  aheadMinS?: number | null;
+  /** Share of the lap within 1.5 s of a car ahead on track (slipstream or dirty air), %. */
+  trafficPct?: number | null;
 }
 
 export interface Lap {

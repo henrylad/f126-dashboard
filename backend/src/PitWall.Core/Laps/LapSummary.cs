@@ -26,6 +26,12 @@ public static class LapSummary
     /// <summary>Archived traces keep a sample every few metres.</summary>
     private const double KeepEveryM = 4;
 
+    /// <summary>Within this time gap to a car ahead a lap counts as in traffic (slipstream or dirty air).</summary>
+    public const double TrafficGapS = 1.5;
+
+    /// <summary>Time to cover the gap to the car ahead at the current speed, s.</summary>
+    public static double? AheadSeconds(Sample s) => s.AheadM is { } m ? m / Math.Max(s.Speed / 3.6, 10) : null;
+
     /// <summary>Linear interpolation of a channel at lap distance <paramref name="d"/>; null outside the samples.</summary>
     public static double? Interpolate(IReadOnlyList<Sample> samples, double d, Func<Sample, double> channel)
     {
@@ -54,12 +60,16 @@ public static class LapSummary
             complete && ctx.TimeMs > s2End ? ctx.TimeMs - s2End : null,
         ];
 
-        double dist = 0, fullThrottle = 0, braking = 0, boost = 0, deployed = 0, harvested = 0, top = 0;
+        double dist = 0, fullThrottle = 0, braking = 0, boost = 0, deployed = 0, harvested = 0, top = 0, traffic = 0;
+        double? aheadMin = null;
         var gearChanges = 0;
+        var hasGaps = samples.Any(s => s.Pos > 0);
         for (var i = 0; i < samples.Count; i++)
         {
             var s = samples[i];
             top = Math.Max(top, s.Speed);
+            var ahead = AheadSeconds(s);
+            if (ahead is { } a && (aheadMin is null || a < aheadMin)) aheadMin = a;
             if (i == 0) continue;
             var p = samples[i - 1];
             var ds = s.D - p.D;
@@ -70,6 +80,7 @@ public static class LapSummary
             var dE = s.Ers - p.Ers;
             if (dE > 0) harvested += dE; else deployed -= dE;
             if (s.Gear != p.Gear) gearChanges++;
+            if (ahead < TrafficGapS) traffic += ds;
         }
         double Pct(double x) => dist > 0 ? x / dist * 100 : 0;
 
@@ -100,6 +111,10 @@ public static class LapSummary
                 TyreAge = ctx.TyreAge,
                 GearChanges = gearChanges,
                 SpeedTrapKmh = ctx.SpeedTrapKmh,
+                PosStart = hasGaps ? samples[0].Pos : null,
+                PosEnd = hasGaps ? samples[^1].Pos : null,
+                AheadMinS = aheadMin is { } m ? Round(m, 2) : null,
+                TrafficPct = hasGaps ? Round(Pct(traffic), 1) : null,
             },
         };
     }
