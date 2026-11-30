@@ -217,7 +217,11 @@ public sealed class RaceSimulator
         var ahead = p > 0 ? _cars[order[p - 1]] : null;
         var i = _track.IndexAt(car.Dist);
         var inAero = _track.InAeroZone((double)i / _track.Count);
-        car.Overtake = ahead is not null && car.Dist > SimTrack.Length && inAero && GapMs(car, ahead) < 1000 && car.Ers > 500_000;
+        // Like a driver pressing the button: switched on within a second of the car ahead in an
+        // active-aero zone, then kept on to the end of the zone unless the battery runs low.
+        car.Overtake = car.Overtake
+            ? inAero && car.Ers > 200_000
+            : ahead is not null && car.Dist > SimTrack.Length && inAero && GapMs(car, ahead) < 1000 && car.Ers > 500_000;
 
         var boost = car.Overtake ? 1.025 : 1;
         var wobble = 1 + 0.0015 * Math.Sin(_t * 0.4 + ci);
