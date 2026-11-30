@@ -42,6 +42,8 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     private CarSetupsPacket? _setups;
     private TyreSetsPacket? _tyreSets;
     private FinalClassificationPacket? _classification;
+    /// <summary>The feed as last sent, kept until an event changes it.</summary>
+    private FeedEvent[]? _feedEvents;
     private long? _lastPacketAt;
     private uint? _frame;
     private int? _wrongFormat;
@@ -143,6 +145,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
             {
                 var p = PacketCodec.Read<EventPacket>(data);
                 _feed.Add(header.SessionTime, p, DriverName);
+                _feedEvents = null;
                 _log.Add(header.SessionTime, p, header.PlayerCarIndex, DriverName, PlaceOf);
                 break;
             }
@@ -172,7 +175,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
             Session = BuildSessionInfo(),
             Cars = BuildCarRows(),
             Player = BuildPlayerDetail(),
-            Events = [.. _feed.Events],
+            Events = _feedEvents ??= [.. _feed.Events],
         };
     }
 
@@ -301,6 +304,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         Array.Clear(_history);
         Array.Clear(_fieldTyreSets);
         _feed.Clear();
+        _feedEvents = null;
         _log.Clear();
         _damageLog.Clear();
         _pitStops.Clear();
