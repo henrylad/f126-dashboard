@@ -29,6 +29,17 @@ public sealed record LapWheelStats
     public double OffTrackPct { get; init; }
 }
 
+/// <summary>
+/// Energy in one stretch of a lap (one of the 25 mini sectors), from the game's
+/// deployed and harvested counters rather than the battery level, so deploying and
+/// harvesting in the same stretch do not cancel out.
+/// </summary>
+/// <param name="CoastM">Distance with neither throttle nor brake above 5 % (lift and coast).</param>
+/// <param name="CoastHarvestJ">Energy harvested during that coasting.</param>
+public sealed record EnergySegment(
+    int Index, double FromM, double ToM, double TimeMs, double DeployedJ, double HarvestedJ,
+    double BoostPct, double OvertakePct, double CoastM, double CoastHarvestJ);
+
 /// <summary>Summaries that need your full-rate frames.</summary>
 public static class LapDetail
 {
@@ -101,6 +112,55 @@ public static class LapDetail
             KerbPct = Round(kerb / dist * 100, 1),
             OffTrackPct = Round(offTrack / dist * 100, 1),
         };
+    }
+
+    /// <summary>Pedal input below which the car counts as coasting.</summary>
+    public const double CoastPedal = 0.05;
+
+    /// <summary>Coasting is only counted at speed; below this the car is just slow (pits, spins).</summary>
+    public const double CoastMinKmh = 80;
+
+    public static bool IsCoasting(in FrameSample f) => f.Throttle < CoastPedal && f.Brake < CoastPedal && f.Speed >= CoastMinKmh;
+
+    /// <summary>Energy per mini sector; null without frames or a track length.</summary>
+    public static IReadOnlyList<EnergySegment>? Energy(IReadOnlyList<FrameSample> frames, double trackLength, int segments = MiniSectorTimer.Count)
+    {
+        if (frames.Count < 2 || trackLength <= 0) return null;
+        var size = trackLength / segments;
+        var time = new double[segments];
+        var deployed = new double[segments];
+        var harvested = new double[segments];
+        var dist = new double[segments];
+        var boost = new double[segments];
+        var overtake = new double[segments];
+        var coast = new double[segments];
+        var coastHarvest = new double[segments];
+
+        for (var i = 1; i < frames.Count; i++)
+        {
+            FrameSample p = frames[i - 1], f = frames[i];
+            var k = Math.Clamp((int)((p.D + f.D) / 2 / size), 0, segments - 1);
+            var ds = f.D - p.D;
+            // The counters restart at the line; a drop means a restart, not negative energy.
+            var dDeployed = Math.Max(0, f.DeployedLapJ - p.DeployedLapJ);
+            var dHarvested = Math.Max(0, f.HarvestedLapJ - p.HarvestedLapJ);
+            time[k] += f.T - p.T;
+            dist[k] += ds;
+            deployed[k] += dDeployed;
+            harvested[k] += dHarvested;
+            if (f.ErsMode == 3) boost[k] += ds;
+            if (f.Overtake) overtake[k] += ds;
+            if (IsCoasting(f))
+            {
+                coast[k] += ds;
+                coastHarvest[k] += dHarvested;
+            }
+        }
+
+        double Pct(double x, int k) => dist[k] > 0 ? Round(x / dist[k] * 100, 1) : 0;
+        return [.. Enumerable.Range(0, segments).Select(k => new EnergySegment(
+            k + 1, Round(k * size, 1), Round((k + 1) * size, 1), Math.Round(time[k]), Math.Round(deployed[k]), Math.Round(harvested[k]),
+            Pct(boost[k], k), Pct(overtake[k], k), Round(coast[k], 1), Math.Round(coastHarvest[k])))];
     }
 
     private static double Round(double value, int digits) => Math.Round(value, digits, MidpointRounding.AwayFromZero);

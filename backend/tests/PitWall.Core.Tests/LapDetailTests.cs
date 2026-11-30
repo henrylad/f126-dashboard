@@ -43,4 +43,40 @@ public class LapDetailTests
         Assert.Equal(2, w.OffTrackPct);
         Assert.Null(w.RideFrontMin);
     }
+
+    [Fact]
+    public void Splits_deployed_and_harvested_energy_into_mini_sectors()
+    {
+        // 1000 m in 25 stretches of 40 m. Deploy 1 kJ per metre up to 400 m (Boost),
+        // then coast from 400 to 480 m harvesting 2 kJ per metre, then harvest 1 kJ/m under braking.
+        var frames = Frames((d, f) => f with
+        {
+            DeployedLapJ = Math.Min(d, 400) * 1000,
+            HarvestedLapJ = d <= 400 ? 0 : d <= 480 ? (d - 400) * 2000 : 160_000 + (d - 480) * 1000,
+            ErsMode = (byte)(d <= 400 ? 3 : 1),
+            Throttle = d <= 400 ? 1 : 0,
+            Brake = d > 480 ? 0.8f : 0,
+        });
+
+        var e = LapDetail.Energy(frames, trackLength: 1000)!;
+
+        Assert.Equal(25, e.Count);
+        Assert.Equal((1, 0, 40), (e[0].Index, e[0].FromM, e[0].ToM));
+        Assert.Equal(40_000, e[0].DeployedJ);
+        Assert.Equal(100, e[0].BoostPct);
+        Assert.Equal(800, e[0].TimeMs);
+        Assert.Equal(400_000, e.Sum(s => s.DeployedJ));
+        Assert.Equal(160_000 + 520_000, e.Sum(s => s.HarvestedJ));
+        // Coasting: 400–480 m, the 11th and 12th stretches.
+        Assert.Equal((40, 80_000), (e[10].CoastM, e[10].CoastHarvestJ));
+        Assert.Equal(80, e.Sum(s => s.CoastM));
+    }
+
+    [Fact]
+    public void Treats_a_counter_reset_as_no_energy()
+    {
+        var frames = Frames((d, f) => f with { DeployedLapJ = d < 500 ? 300_000 : 0 });
+
+        Assert.Equal(0, LapDetail.Energy(frames, 1000)!.Sum(s => s.DeployedJ));
+    }
 }

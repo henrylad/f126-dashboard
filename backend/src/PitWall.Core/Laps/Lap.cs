@@ -108,6 +108,8 @@ public sealed record Lap
     public Live.SetupInfo? Setup { get; init; }
     /// <summary>Per-wheel summary from the full-rate frames; your laps recorded by frame only.</summary>
     public LapWheelStats? Wheels { get; init; }
+    /// <summary>Energy deployed, harvested and coasted per mini sector; your laps recorded by frame only.</summary>
+    public IReadOnlyList<EnergySegment>? Energy { get; init; }
 }
 
 /// <summary>Where a lap from an earlier session came from.</summary>

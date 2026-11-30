@@ -177,6 +177,7 @@ internal sealed class LapArchive(MiniSectorTimer minis)
         {
             Setup = car.IsPlayer ? r.Setup : null,
             Wheels = LapDetail.Wheels(r.Detail),
+            Energy = LapDetail.Energy(r.Detail, session.TrackLength),
         };
 
         if (kind == LapKind.Timed && lap.TimeMs > 0 && (r.Best is null || lap.TimeMs < r.Best.TimeMs))

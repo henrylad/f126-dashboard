@@ -92,6 +92,23 @@ export interface Lap {
   setup?: SetupInfo | null;
   /** Per-wheel summary from the full-rate frames; only your laps recorded by frame. */
   wheels?: LapWheelStats | null;
+  /** Energy per mini sector from the game's counters; only your laps recorded by frame. */
+  energy?: EnergySegment[] | null;
+}
+
+export interface EnergySegment {
+  /** 1-based mini sector. */
+  index: number;
+  fromM: number;
+  toM: number;
+  timeMs: number;
+  deployedJ: number;
+  harvestedJ: number;
+  boostPct: number;
+  overtakePct: number;
+  /** Distance with neither pedal above 5 % (lift and coast), and what it harvested. */
+  coastM: number;
+  coastHarvestJ: number;
 }
 
 /** Per wheel, ordered [RL, RR, FL, FR]. */
