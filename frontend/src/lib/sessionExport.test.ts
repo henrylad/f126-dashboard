@@ -53,6 +53,9 @@ function fixture() {
       { carIdx: 3, driver: 'NORRIS', teamId: 484, isPlayer: false, bestLap: 1, laps: [hl(1, 82_200), hl(2, 82_900, false)],
         stints: [{ endLap: null, actualCompound: 16, visualCompound: 16 }] },
     ],
+    damage: [
+      { t: 431.2, carIdx: 0, place: { lap: 5, lapDistance: 2004.5 }, part: 'front left wing', from: 0, to: 35 },
+    ],
     pitStops: [
       { t: 1210.5, carIdx: 3, lap: 14, laneMs: 21_400, stationaryMs: 2_350, compoundBefore: 17, compoundAfter: 18, tyreAgeBefore: 14, servedPenalty: false },
       { t: 2400, carIdx: 3, lap: 27, laneMs: 26_900, stationaryMs: 7_400, compoundBefore: 18, compoundAfter: 16, tyreAgeBefore: 13, servedPenalty: true },
@@ -91,7 +94,7 @@ describe('sessionExport', () => {
   });
 
   it('contains the session, laps, samples and speed traps with a README', () => {
-    expect(Object.keys(files)).toEqual(['README.txt', 'session.csv', 'laps.csv', 'samples.csv', 'speed_traps.csv', 'energy_segments.csv', 'lift_and_coast.csv', 'ers_actions.csv', 'lap_changes.csv', 'field_laps.csv', 'tyre_stints.csv', 'pit_stops.csv', 'classification.csv', 'events.csv']);
+    expect(Object.keys(files)).toEqual(['README.txt', 'session.csv', 'laps.csv', 'samples.csv', 'speed_traps.csv', 'energy_segments.csv', 'lift_and_coast.csv', 'ers_actions.csv', 'lap_changes.csv', 'field_laps.csv', 'tyre_stints.csv', 'pit_stops.csv', 'damage.csv', 'classification.csv', 'events.csv']);
   });
 
   it('writes the session facts and the current setup', () => {
@@ -210,6 +213,11 @@ describe('sessionExport', () => {
         ['NORRIS', 'McLaren', '1', '14', '21400', '2350', 'medium', 'hard', 'false'],
         ['NORRIS', 'McLaren', '2', '27', '26900', '7400', 'hard', 'soft', 'true'],
       ]);
+  });
+
+  it('writes every car\'s damage as it happened', () => {
+    expect(rows(files['damage.csv'])).toEqual([{ session_time_s: '431.2', driver: 'VERSTAPPEN', team: 'Red Bull Racing', car_idx: '0', is_player: 'true',
+      lap: '5', lap_distance_m: '2004.5', part: 'front left wing', from_pct: '0', to_pct: '35' }]);
   });
 
   it('leaves out the field files without the server\'s field data', () => {

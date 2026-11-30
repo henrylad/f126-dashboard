@@ -358,6 +358,15 @@ function sessionFiles(
       ),
     });
   }
+  if (field?.damage?.length) {
+    files.push({
+      name: 'damage.csv',
+      text: toCsv(
+        ['session_time_s', 'driver', 'team', 'car_idx', 'is_player', 'lap', 'lap_distance_m', 'part', 'from_pct', 'to_pct'],
+        field.damage.map((d) => [d.t, driverOf(d.carIdx), teamOf(d.carIdx), d.carIdx, d.carIdx === p?.idx, d.place?.lap, d.place?.lapDistance, d.part, d.from, d.to]),
+      ),
+    });
+  }
   if (field?.classification.length) files.push({ name: 'classification.csv', text: classificationCsv(field.classification) });
   if (field?.events.length) files.push({ name: 'events.csv', text: eventsCsv(field.events, driverOf) });
   if (p?.tyreSets) {
@@ -474,6 +483,10 @@ lap_changes.csv  Every setting changed and flag shown during a lap: brake bias, 
 pit_stops.csv    Every car's pit stops: lap, time from pit entry to exit (pit_lane_ms),
                  time stopped in the box (stationary_ms; 0 = drive-through), tyres
                  before and after, age of the old set, and whether it served a penalty.
+damage.csv       Every car's damage as it happened: when, where on the lap, the part
+                 (wings, floor, diffuser, sidepod, gearbox, engine, tyres, brakes, DRS/ERS
+                 faults, engine failures) and the damage before and after, %. A part is
+                 logged once it moved 2 points, so a hit is one row and slow wear a few.
 tyre_sets.csv    Your tyre sets for the weekend (when the game sent them):
                  wear, laps left, lap time against the fitted set.
 
