@@ -161,6 +161,16 @@ export function sessionExport(snap: Snapshot, store: LapView, now = new Date()):
       ),
     });
   }
+  const actions = mineWith('ersActions');
+  if (actions.length) {
+    files.push({
+      name: 'ers_actions.csv',
+      text: toCsv(
+        ['lap', 'lap_number', 'kind', 'lap_time_ms', 'distance_m', 'time_ms', 'action', 'battery_mj'],
+        actions.flatMap((o) => o.lap.ersActions!.map((a) => [...lapCells(o), a.d, a.t, a.what, a.ersJ / 1e6])),
+      ),
+    });
+  }
   if (p?.tyreSets) {
     files.push({
       name: 'tyre_sets.csv',
@@ -227,6 +237,8 @@ lift_and_coast.csv
                  whether it ended on the brake (lift before a braking point) or back on
                  the throttle. Compare the same corner across laps to see whether
                  lifting gains energy or only costs time.
+ers_actions.csv  Every switch of Boost, overtake mode and deploy mode on your laps, to
+                 the frame: where on the lap, when, and the battery charge (MJ).
 tyre_sets.csv    Your tyre sets for the weekend (when the game sent them):
                  wear, laps left, lap time against the fitted set.
 
