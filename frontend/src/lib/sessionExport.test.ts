@@ -58,6 +58,10 @@ function fixture() {
       { t: 640.5, weather: 1, trackTemp: 40, airTemp: 28, rainPct: 10, safetyCar: 0, yellowZones: [{ start: 0.4, end: 0.5 }], playerPlace: { lap: 8, lapDistance: 1500 } },
     ],
     settings: { tractionControlAssist: 1, absAssist: 0, gearboxAssist: 1, aiDifficulty: 95 },
+    tyreSets: [{ carIdx: 3, sets: { fittedIdx: 0, sets: [
+      { actualCompound: 17, visualCompound: 17, wear: 34, available: true, recommendedSession: 15, lifeSpan: 9, usableLife: 22, lapDeltaMs: 0, fitted: true },
+      { actualCompound: 18, visualCompound: 18, wear: 0, available: true, recommendedSession: 15, lifeSpan: 30, usableLife: 30, lapDeltaMs: 420, fitted: false },
+    ] } }],
     damage: [
       { t: 431.2, carIdx: 0, place: { lap: 5, lapDistance: 2004.5 }, part: 'front left wing', from: 0, to: 35 },
     ],
@@ -99,7 +103,7 @@ describe('sessionExport', () => {
   });
 
   it('contains the session, laps, samples and speed traps with a README', () => {
-    expect(Object.keys(files)).toEqual(['README.txt', 'session.csv', 'laps.csv', 'samples.csv', 'speed_traps.csv', 'energy_segments.csv', 'lift_and_coast.csv', 'ers_actions.csv', 'lap_changes.csv', 'field_laps.csv', 'tyre_stints.csv', 'pit_stops.csv', 'damage.csv', 'conditions.csv', 'classification.csv', 'events.csv']);
+    expect(Object.keys(files)).toEqual(['README.txt', 'session.csv', 'laps.csv', 'samples.csv', 'speed_traps.csv', 'energy_segments.csv', 'lift_and_coast.csv', 'ers_actions.csv', 'lap_changes.csv', 'field_laps.csv', 'tyre_stints.csv', 'pit_stops.csv', 'damage.csv', 'conditions.csv', 'field_tyre_sets.csv', 'classification.csv', 'events.csv']);
   });
 
   it('writes the session facts and the current setup', () => {
@@ -230,6 +234,13 @@ describe('sessionExport', () => {
     expect(later).toMatchObject({ session_time_s: '640.5', weather: 'light cloud', track_temp_c: '40', rain_pct: '10', yellow_flag_zones: '2188-2735 m', your_lap: '8' });
     const facts = Object.fromEntries(rows(files['session.csv']).map((r) => [r.key, r.value]));
     expect(facts).toMatchObject({ setting_traction_control_assist: 'medium', setting_abs_assist: 'off', setting_gearbox_assist: 'manual', setting_ai_difficulty: '95' });
+  });
+
+  it('writes every car\'s tyre sets', () => {
+    expect(rows(files['field_tyre_sets.csv']).map((r) => [r.driver, r.set, r.compound, r.wear_pct, r.laps_left, r.fitted])).toEqual([
+      ['NORRIS', '1', 'medium', '34', '9', 'true'],
+      ['NORRIS', '2', 'hard', '0', '30', 'false'],
+    ]);
   });
 
   it('leaves out the field files without the server\'s field data', () => {

@@ -401,6 +401,16 @@ function sessionFiles(
       ),
     });
   }
+  if (field?.tyreSets?.length) {
+    files.push({
+      name: 'field_tyre_sets.csv',
+      text: toCsv(
+        ['driver', 'team', 'car_idx', 'is_player', 'set', 'compound', 'actual_compound', 'wear_pct', 'laps_left', 'usable_life_laps', 'lap_delta_ms', 'available', 'fitted'],
+        field.tyreSets.flatMap((c) => c.sets.sets.map((t, i): Cell[] => [driverOf(c.carIdx), teamOf(c.carIdx), c.carIdx, c.carIdx === p?.idx, i + 1,
+          compoundName(t.visualCompound), actualName(t.actualCompound), t.wear, t.lifeSpan, t.usableLife, t.lapDeltaMs, t.available, t.fitted])),
+      ),
+    });
+  }
   if (field?.classification.length) files.push({ name: 'classification.csv', text: classificationCsv(field.classification) });
   if (field?.events.length) files.push({ name: 'events.csv', text: eventsCsv(field.events, driverOf) });
   if (p?.tyreSets) {
@@ -528,6 +538,10 @@ conditions.csv   How the session's conditions changed: a row whenever the weathe
                  or air temperature, the chance of rain, the safety car or the yellow
                  flags changed, with the yellow zones in metres of the lap and where you
                  were at the time.
+field_tyre_sets.csv
+                 Every car's tyre sets as the game last reported them: compound, wear,
+                 laps left, whether available and fitted. Shows what the others still
+                 have for the rest of the race.
 tyre_sets.csv    Your tyre sets for the weekend (when the game sent them):
                  wear, laps left, lap time against the fitted set.
 
