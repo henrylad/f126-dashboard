@@ -281,8 +281,11 @@ function sessionFiles(
     .map((c, i): Cell[] => [i + 1, c.name, c.teamId >= 0 ? team(c.teamId).name : '', c.idx, c.isPlayer, c.speedTrapKmh, c.speedTrapLap === 255 ? null : c.speedTrapLap]);
 
   // Laps recorded by frame have these lists even when empty ("no lift and coast" is a finding too).
-  const mineWith = <K extends 'energy' | 'coasts' | 'ersActions'>(k: K) => laps.filter((o) => o.group === 'yours' && Array.isArray(o.lap[k]));
-  const lapCells = (o: Owned): Cell[] => [o.label, o.lap.lap, o.lap.kind, o.lap.timeMs];
+  // Laps recorded by frame (yours, and other drivers' fastest) have these lists even when empty:
+  // "no lift and coast" is a finding too.
+  const mineWith = <K extends 'energy' | 'coasts' | 'ersActions' | 'changes'>(k: K) => laps.filter((o) => Array.isArray(o.lap[k]));
+  const LAP_COLS = ['driver', 'lap', 'lap_number', 'kind', 'lap_time_ms'];
+  const lapCells = (o: Owned): Cell[] => [o.driver, o.label, o.lap.lap, o.lap.kind, o.lap.timeMs];
   const kj = (j: number) => j / 1000;
 
   const files = [
@@ -299,7 +302,7 @@ function sessionFiles(
     files.push({
       name: 'energy_segments.csv',
       text: toCsv(
-        ['lap', 'lap_number', 'kind', 'lap_time_ms', 'segment', 'from_m', 'to_m', 'time_ms', 'deployed_kj', 'harvested_kj', 'net_kj',
+        [...LAP_COLS, 'segment', 'from_m', 'to_m', 'time_ms', 'deployed_kj', 'harvested_kj', 'net_kj',
           'boost_pct', 'overtake_pct', 'coast_m', 'coast_harvested_kj'],
         energy.flatMap((o) => o.lap.energy!.map((e) => [...lapCells(o), e.index, e.fromM, e.toM, e.timeMs, kj(e.deployedJ), kj(e.harvestedJ),
           kj(e.harvestedJ - e.deployedJ), e.boostPct, e.overtakePct, e.coastM, kj(e.coastHarvestJ)])),
@@ -311,7 +314,7 @@ function sessionFiles(
     files.push({
       name: 'lift_and_coast.csv',
       text: toCsv(
-        ['lap', 'lap_number', 'kind', 'lap_time_ms', 'from_m', 'to_m', 'length_m', 'time_ms', 'entry_kmh', 'exit_kmh', 'harvested_kj', 'ends_on'],
+        [...LAP_COLS, 'from_m', 'to_m', 'length_m', 'time_ms', 'entry_kmh', 'exit_kmh', 'harvested_kj', 'ends_on'],
         coasts.flatMap((o) => o.lap.coasts!.map((c) => [...lapCells(o), c.fromM, c.toM, Math.round((c.toM - c.fromM) * 10) / 10, c.ms,
           c.entryKmh, c.exitKmh, kj(c.harvestedJ), c.intoBraking ? 'brake' : 'throttle'])),
       ),
@@ -322,8 +325,18 @@ function sessionFiles(
     files.push({
       name: 'ers_actions.csv',
       text: toCsv(
-        ['lap', 'lap_number', 'kind', 'lap_time_ms', 'distance_m', 'time_ms', 'action', 'battery_mj'],
+        [...LAP_COLS, 'distance_m', 'time_ms', 'action', 'battery_mj'],
         actions.flatMap((o) => o.lap.ersActions!.map((a) => [...lapCells(o), a.d, a.t, a.what, a.ersJ / 1e6])),
+      ),
+    });
+  }
+  const changes = mineWith('changes');
+  if (changes.length) {
+    files.push({
+      name: 'lap_changes.csv',
+      text: toCsv(
+        [...LAP_COLS, 'distance_m', 'time_ms', 'what', 'from', 'to'],
+        changes.flatMap((o) => o.lap.changes!.map((c) => [...lapCells(o), c.d, c.t, c.what, c.from, c.to])),
       ),
     });
   }
@@ -353,7 +366,8 @@ const README = `Pit Wall session export
 ======================
 
 Everything the dashboard recorded in this session: your laps (every kind) and each
-other driver's fastest lap. Numbers use a dot as decimal separator.
+other driver's fastest lap. Numbers use a dot as decimal separator. Files with one
+row per lap or event start with driver and lap (e.g. "L7" or "NOR L5").
 
 session.csv      Track, session type, weather, temperatures, your speed trap and your
                  current car setup (current_setup_*), as key,value pairs.
@@ -408,18 +422,19 @@ samples.csv      Every sample of every lap above, about one every 4 m.
                  overtake = 2026 overtake mode active; aero_mode 0 corner, 1 straight.
 speed_traps.csv  Each driver's fastest speed-trap pass this session and its lap.
 energy_segments.csv
-                 Your laps split into the 25 mini sectors: time, energy deployed and
+                 Your laps and other drivers' fastest, split into the 25 mini sectors: time, energy deployed and
                  harvested (kJ, from the game's counters, so both can happen in one
                  stretch), the share in Boost and in overtake mode, and the lift-and-
                  coast distance (neither pedal above 5 % at > 80 km/h) with what it
                  harvested. Shows where energy is won and spent on the lap.
 lift_and_coast.csv
                  Every stretch of at least 10 m off the throttle and not yet braking on
-                 your laps: where, how long, speed in and out, energy harvested, and
+                 your laps and other drivers' fastest: where, how long, speed in and out, energy harvested, and
                  whether it ended on the brake (lift before a braking point) or back on
                  the throttle. Compare the same corner across laps to see whether
                  lifting gains energy or only costs time.
-ers_actions.csv  Every switch of Boost, overtake mode and deploy mode on your laps, to
+ers_actions.csv  Every switch of Boost, overtake mode and deploy mode (your laps and
+                 other drivers' fastest), to
                  the frame: where on the lap, when, and the battery charge (MJ).
 field_laps.csv   Every lap of every car this session as the game timed it (not just
                  their best): lap time, sectors, which were valid, whether it is the
@@ -439,6 +454,9 @@ events.csv       Everything race control reported, in order: session time, what
                  corner cutting / running wide), seconds, safety car type and phase,
                  collision severity, the time a flashback went back to (value), trap
                  speed. Explains slow laps: SC/VSC, warnings, contact, flashbacks.
+lap_changes.csv  Every setting changed and flag shown during a lap: brake bias, fuel
+                 mix, traction control, ABS, pit limiter and the flag shown to the car
+                 (none / green / blue / yellow), with where and when, before and after.
 tyre_sets.csv    Your tyre sets for the weekend (when the game sent them):
                  wear, laps left, lap time against the fitted set.
 

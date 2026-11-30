@@ -27,9 +27,10 @@ function fixture() {
   ];
   const coasts = [{ fromM: 1210, toM: 1262.5, ms: 640, entryKmh: 302, exitKmh: 291, harvestedJ: 48_000, intoBraking: true }];
   const ersActions = [{ d: 4210.5, t: 61_250, what: 'overtake on', ersJ: 2_150_000 }];
-  const mine = { ...lap(4, 82_700, [3000, 3100], 'timed', samples), setup, wheels, energy, coasts, ersActions, stats: { ...lap(4, 0, []).stats, speedTrapKmh: 331.5, posStart: 3, posEnd: 2, aheadMinS: 0.42, trafficPct: 37.5, safetyCar: 2, warnings: 1, trackLimitWarnings: 1, flashback: false,
+  const changes = [{ d: 1250, t: 18_000, what: 'brake bias', from: '56', to: '54' }];
+  const mine = { ...lap(4, 82_700, [3000, 3100], 'timed', samples), setup, wheels, energy, coasts, ersActions, changes, stats: { ...lap(4, 0, []).stats, speedTrapKmh: 331.5, posStart: 3, posEnd: 2, aheadMinS: 0.42, trafficPct: 37.5, safetyCar: 2, warnings: 1, trackLimitWarnings: 1, flashback: false,
     yellowFlag: true, blueFlag: false, wearAddedPct: w4(2.1, 2.2, 1.6, 1.7), wearEndPct: w4(12, 12.5, 9, 9.4), tyreDamageEnd: w4(3, 3, 1, 1), blistersEnd: w4(0, 4, 0, 0) } };
-  const theirs = { ...lap(9, 82_200, []), carIdx: 3 };
+  const theirs = { ...lap(9, 82_200, []), carIdx: 3, coasts: [{ fromM: 1205, toM: 1250, ms: 560, entryKmh: 305, exitKmh: 294, harvestedJ: 40_000, intoBraking: true }] };
   const store = new LapView();
   store.loadHistory({
     sessionUid: 's1', playerIdx: 0, playerBestLapId: 4, laps: [mine], driverBests: [theirs], outline: [], minis: [], lastMinis: [], current: [], savedLaps: [],
@@ -86,7 +87,7 @@ describe('sessionExport', () => {
   });
 
   it('contains the session, laps, samples and speed traps with a README', () => {
-    expect(Object.keys(files)).toEqual(['README.txt', 'session.csv', 'laps.csv', 'samples.csv', 'speed_traps.csv', 'energy_segments.csv', 'lift_and_coast.csv', 'ers_actions.csv', 'field_laps.csv', 'tyre_stints.csv', 'classification.csv', 'events.csv']);
+    expect(Object.keys(files)).toEqual(['README.txt', 'session.csv', 'laps.csv', 'samples.csv', 'speed_traps.csv', 'energy_segments.csv', 'lift_and_coast.csv', 'ers_actions.csv', 'lap_changes.csv', 'field_laps.csv', 'tyre_stints.csv', 'classification.csv', 'events.csv']);
   });
 
   it('writes the session facts and the current setup', () => {
@@ -141,22 +142,31 @@ describe('sessionExport', () => {
 
   it('lists the lift-and-coast stretches of your laps', () => {
     expect(rows(files['lift_and_coast.csv'])).toEqual([{
-      lap: 'L4', lap_number: '4', kind: 'timed', lap_time_ms: '82700', from_m: '1210', to_m: '1262.5', length_m: '52.5', time_ms: '640',
+      driver: 'VERSTAPPEN', lap: 'L4', lap_number: '4', kind: 'timed', lap_time_ms: '82700', from_m: '1210', to_m: '1262.5', length_m: '52.5', time_ms: '640',
       entry_kmh: '302', exit_kmh: '291', harvested_kj: '48', ends_on: 'brake',
+    }, {
+      driver: 'NORRIS', lap: 'NOR L9', lap_number: '9', kind: 'timed', lap_time_ms: '82200', from_m: '1205', to_m: '1250', length_m: '45', time_ms: '560',
+      entry_kmh: '305', exit_kmh: '294', harvested_kj: '40', ends_on: 'brake',
     }]);
+  });
+
+  it('lists the settings you changed and the flags you saw', () => {
+    expect(rows(files['lap_changes.csv'])).toEqual([
+      { driver: 'VERSTAPPEN', lap: 'L4', lap_number: '4', kind: 'timed', lap_time_ms: '82700', distance_m: '1250', time_ms: '18000', what: 'brake bias', from: '56', to: '54' },
+    ]);
   });
 
   it('writes the lists of your laps recorded by frame even when nothing happened', () => {
     const { snap: s2, store: st2 } = fixture();
     st2.laps = st2.laps.map((l) => ({ ...l, coasts: [], ersActions: [] }));
     const out = unzip(sessionExport(s2, st2).data);
-    expect(out['lift_and_coast.csv'].trim().split('\n')).toHaveLength(1);
+    expect(rows(out['lift_and_coast.csv']).map((r) => r.driver)).toEqual(['NORRIS']);
     expect(out['ers_actions.csv'].trim().split('\n')).toHaveLength(1);
   });
 
   it('lists where you switched Boost and overtake mode', () => {
     expect(rows(files['ers_actions.csv'])).toEqual([
-      { lap: 'L4', lap_number: '4', kind: 'timed', lap_time_ms: '82700', distance_m: '4210.5', time_ms: '61250', action: 'overtake on', battery_mj: '2.15' },
+      { driver: 'VERSTAPPEN', lap: 'L4', lap_number: '4', kind: 'timed', lap_time_ms: '82700', distance_m: '4210.5', time_ms: '61250', action: 'overtake on', battery_mj: '2.15' },
     ]);
   });
 
