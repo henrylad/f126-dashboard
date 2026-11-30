@@ -8,6 +8,8 @@ import { unzip } from './testZip.ts';
 
 const setup = { frontWing: 28, rearWing: 24, brakeBias: 55, tyresPressure: [21.2, 21.2, 23.1, 23.1] } as unknown as SetupInfo;
 
+const w4 = (a: number, b: number, c: number, d: number): [number, number, number, number] => [a, b, c, d];
+
 function fixture() {
   const samples = [
     { ...sample(0, 0, 180), pos: 3, gapMs: 850, aheadM: 25, x: 10.5, y: 2, z: -40.25, ot: true, aero: 1 },
@@ -17,6 +19,7 @@ function fixture() {
     surfaceAvg: [95, 96, 101, 103], surfaceMax: [104, 105, 110, 115], innerAvg: [100, 100, 104, 104], innerMax: [102, 102, 107, 108],
     pressureAvg: [22.1, 22.1, 24.3, 24.4], brakeMax: [640, 650, 910, 905], spinMax: [21.5, 8, 0.4, 0.3], lockMax: [2, 2, 14, 3],
     slipPct: [3.2, 0.4, 0.8, 0], rideFrontMin: 6.5, rideRearMin: 31, kerbPct: 4.2, offTrackPct: 0.3,
+    balanceDeg: 0.8, understeerPct: 41, oversteerPct: 6.5, sideSlipMaxDeg: 4.2,
   } as LapWheelStats;
   const energy = [
     { index: 1, fromM: 0, toM: 218.8, timeMs: 3000, deployedJ: 120_000, harvestedJ: 0, boostPct: 100, overtakePct: 0, coastM: 0, coastHarvestJ: 0 },
@@ -24,7 +27,8 @@ function fixture() {
   ];
   const coasts = [{ fromM: 1210, toM: 1262.5, ms: 640, entryKmh: 302, exitKmh: 291, harvestedJ: 48_000, intoBraking: true }];
   const ersActions = [{ d: 4210.5, t: 61_250, what: 'overtake on', ersJ: 2_150_000 }];
-  const mine = { ...lap(4, 82_700, [3000, 3100], 'timed', samples), setup, wheels, energy, coasts, ersActions, stats: { ...lap(4, 0, []).stats, speedTrapKmh: 331.5, posStart: 3, posEnd: 2, aheadMinS: 0.42, trafficPct: 37.5, safetyCar: 2, warnings: 1, trackLimitWarnings: 1, flashback: false } };
+  const mine = { ...lap(4, 82_700, [3000, 3100], 'timed', samples), setup, wheels, energy, coasts, ersActions, stats: { ...lap(4, 0, []).stats, speedTrapKmh: 331.5, posStart: 3, posEnd: 2, aheadMinS: 0.42, trafficPct: 37.5, safetyCar: 2, warnings: 1, trackLimitWarnings: 1, flashback: false,
+    yellowFlag: true, blueFlag: false, wearAddedPct: w4(2.1, 2.2, 1.6, 1.7), wearEndPct: w4(12, 12.5, 9, 9.4), tyreDamageEnd: w4(3, 3, 1, 1), blistersEnd: w4(0, 4, 0, 0) } };
   const theirs = { ...lap(9, 82_200, []), carIdx: 3 };
   const store = new LapView();
   store.loadHistory({
@@ -108,6 +112,13 @@ describe('sessionExport', () => {
     expect(mine).toMatchObject({ tyre_surface_avg_fr_c: '103', spin_max_rl_pct: '21.5', lock_max_fl_pct: '14', brake_temp_max_fl_c: '910',
       tyre_pressure_avg_fl_psi: '24.3', ride_height_front_min_mm: '6.5', kerb_pct: '4.2', off_track_pct: '0.3' });
     expect(theirs).toMatchObject({ tyre_surface_avg_fr_c: '', kerb_pct: '' });
+  });
+
+  it('writes flags, tyre wear and balance per lap', () => {
+    const [mine, theirs] = rows(files['laps.csv']);
+    expect(mine).toMatchObject({ yellow_flag: 'true', blue_flag: 'false', wear_added_rl_pct: '2.1', wear_end_fr_pct: '9.4', blisters_end_rr_pct: '4',
+      balance_deg: '0.8', understeer_pct: '41', oversteer_pct: '6.5', side_slip_max_deg: '4.2' });
+    expect(theirs).toMatchObject({ wear_added_rl_pct: '', balance_deg: '' });
   });
 
   it('writes every sample of every lap', () => {

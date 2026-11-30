@@ -19,7 +19,7 @@ export function toCsv(header: string[], rows: Cell[][]): string {
 /** How clean a lap was: positions, traffic, safety car, warnings and flashbacks. */
 export const LAP_EXTRA_HEADER = [
   'position_start', 'position_end', 'positions_gained', 'ahead_min_s', 'traffic_pct',
-  'safety_car', 'warnings', 'track_limit_warnings', 'flashback',
+  'safety_car', 'warnings', 'track_limit_warnings', 'flashback', 'yellow_flag', 'blue_flag',
 ];
 
 const SAFETY_CAR_NAMES = ['none', 'safety car', 'virtual safety car', 'formation lap'];
@@ -30,7 +30,7 @@ export function lapExtra(l: Lap): Cell[] {
   return [
     st.posStart, st.posEnd, gained, st.aheadMinS, st.trafficPct,
     st.safetyCar === undefined ? null : SAFETY_CAR_NAMES[st.safetyCar] ?? st.safetyCar,
-    st.warnings, st.trackLimitWarnings, st.flashback,
+    st.warnings, st.trackLimitWarnings, st.flashback, st.yellowFlag, st.blueFlag,
   ];
 }
 

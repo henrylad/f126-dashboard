@@ -38,10 +38,21 @@ const WHEEL_STATS: [keyof LapWheelStats, string][] = [
 const WHEEL_HEADER = [
   ...WHEEL_STATS.flatMap(([, name]) => WHEELS.map((w) => name.replace('{w}', w))),
   'ride_height_front_min_mm', 'ride_height_rear_min_mm', 'kerb_pct', 'off_track_pct',
+  'balance_deg', 'understeer_pct', 'oversteer_pct', 'side_slip_max_deg',
 ];
 const wheelCells = (w: LapWheelStats | null | undefined): Cell[] =>
-  w ? [...WHEEL_STATS.flatMap(([k]) => (w[k] as number[] | null) ?? [null, null, null, null]), w.rideFrontMin, w.rideRearMin, w.kerbPct, w.offTrackPct]
+  w ? [...WHEEL_STATS.flatMap(([k]) => (w[k] as number[] | null) ?? [null, null, null, null]), w.rideFrontMin, w.rideRearMin, w.kerbPct, w.offTrackPct,
+    w.balanceDeg, w.understeerPct, w.oversteerPct, w.sideSlipMaxDeg]
     : new Array<Cell>(WHEEL_HEADER.length).fill(null);
+
+/** Tyre wear, damage and blistering per wheel, for every car's laps. */
+const TYRE_HEADER = [
+  ...WHEELS.map((w) => `wear_added_${w}_pct`), ...WHEELS.map((w) => `wear_end_${w}_pct`),
+  ...WHEELS.map((w) => `tyre_damage_end_${w}_pct`), ...WHEELS.map((w) => `blisters_end_${w}_pct`),
+];
+const four = (v: number[] | null | undefined): Cell[] => v ?? [null, null, null, null];
+const tyreCells = (l: Lap): Cell[] =>
+  [...four(l.stats.wearAddedPct), ...four(l.stats.wearEndPct), ...four(l.stats.tyreDamageEnd), ...four(l.stats.blistersEnd)];
 
 const compoundName = (visual: number) => COMPOUNDS[visual] ?? String(visual);
 const actualName = (actual: number) => ACTUAL_TO_LABEL[actual] ?? String(actual);
@@ -232,6 +243,7 @@ function sessionFiles(
     'deployed_mj', 'harvested_mj', 'net_mj', 'boost_pct', 'battery_start_mj', 'battery_end_mj',
     'fuel_used_kg', 'tyre_wear_added_pct', 'compound', 'tyre_age_laps', 'samples',
     ...LAP_EXTRA_HEADER,
+    ...TYRE_HEADER,
     ...WHEEL_HEADER,
     ...SETUP_HEADER,
   ];
@@ -245,6 +257,7 @@ function sessionFiles(
       st.deployedJ / 1e6, st.harvestedJ / 1e6, (st.harvestedJ - st.deployedJ) / 1e6, st.boostPct, st.ersStartJ / 1e6, st.ersEndJ / 1e6,
       st.fuelUsedKg, st.wearDeltaPct, COMPOUNDS[st.compound] ?? st.compound, st.tyreAge, l.samples.length,
       ...lapExtra(l),
+      ...tyreCells(l),
       ...wheelCells(l.wheels),
       ...setupCells(l.setup),
     ];
@@ -356,11 +369,22 @@ laps.csv         One row per lap. group = yours / driver best. kind = timed (cle
                  safety_car: safety car / VSC / formation lap during the lap.
                  warnings, track_limit_warnings: warnings given during the lap.
                  flashback: a flashback rewound into the lap.
+                 yellow_flag / blue_flag: the car was shown a yellow flag (danger,
+                 lift) or a blue flag (being lapped) during the lap.
+                 wear_added_*/wear_end_*: tyre wear per wheel added in the lap and at
+                 its end; tyre_damage_end_*, blisters_end_*: at the end of the lap
+                 (every car).
                  Per wheel (rl, rr, fl, fr; your laps only, from the full-rate frames):
                  tyre surface / inner (carcass) temperature average and peak, average
                  pressure, peak brake temperature, highest wheelspin and deepest lock
                  (slip ratio %), share of the lap beyond 10 % slip; lowest front and
                  rear ride height; share of the lap with a wheel on a kerb / off track.
+                 Other drivers' fastest laps have the temperatures, pressures and
+                 kerbs too, but no slip, ride height or balance (only your car sends it).
+                 balance_deg: mean front-minus-rear slip angle while cornering (> 1 G);
+                 above 0 = understeer, below 0 = oversteer. understeer_pct /
+                 oversteer_pct: share of cornering beyond 1 deg either way.
+                 side_slip_max_deg: the car's largest slide angle.
                  setup_*: your setup at the end of that lap (empty for other drivers).
 frames.csv       Your laps at the game's full UDP rate (set it to 60 Hz in the game's
                  telemetry settings): every frame, about one every 1.5 m at 300 km/h,
