@@ -24,6 +24,7 @@ internal sealed class LapArchive(MiniSectorTimer minis)
         public bool Out, In, Pit, Invalid, Flashback;
         /// <summary>The safety car seen during the lap; a full Safety Car outranks the VSC.</summary>
         public int SafetyCar;
+        public bool Yellow, Blue;
     }
 
     private sealed class CarRecorder
@@ -111,6 +112,8 @@ internal sealed class LapArchive(MiniSectorTimer minis)
             if (car.DriverStatus == 2) f.In = true;
             if (car.CurrentLapInvalid) f.Invalid = true;
         }
+        if (car.FiaFlag == 3) r.Flags.Yellow = true;
+        if (car.FiaFlag == 2) r.Flags.Blue = true;
         if (session.SafetyCar is > 0 and < 4 && (r.Flags.SafetyCar == 0 || session.SafetyCar == 1)) r.Flags.SafetyCar = session.SafetyCar;
 
         if (car.LapDistance < 0) return;
@@ -173,6 +176,8 @@ internal sealed class LapArchive(MiniSectorTimer minis)
             Warnings = r.WarningsStart is { } w ? Math.Max(0, car.TotalWarnings - w.All) : null,
             TrackLimitWarnings = r.WarningsStart is { } w2 ? Math.Max(0, car.CornerCuttingWarnings - w2.TrackLimits) : null,
             Flashback = f.Flashback,
+            YellowFlag = f.Yellow,
+            BlueFlag = f.Blue,
         }) with
         {
             Setup = car.IsPlayer ? r.Setup : null,

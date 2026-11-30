@@ -244,6 +244,7 @@ public class LapTrackerTests
                 {
                     Idx = 0, IsPlayer = true, Lap = lap, LapDistance = d, CurrentLapMs = f * FrameMs, DriverStatus = 1,
                     LastLapMs = lap > 1 ? 50_000 : 0, TotalWarnings = warnings, CornerCuttingWarnings = warnings,
+                    FiaFlag = lap == 3 && d is > 500 and < 700 ? 3 : 0,
                 };
                 tracker.Update(Frame("sc", [car], safetyCar: lap == 2 && d > 1000 ? 2 : 0));
             }
@@ -256,6 +257,8 @@ public class LapTrackerTests
         Assert.Equal((2, 2), (lap2.Stats.Warnings!.Value, lap2.Stats.TrackLimitWarnings!.Value));
         Assert.Equal(0, lap3.Stats.Warnings);
         Assert.All(tracker.Laps, l => Assert.False(l.Stats.Flashback));
+        Assert.Equal([false, false, true], tracker.Laps.Select(l => l.Stats.YellowFlag));
+        Assert.All(tracker.Laps, l => Assert.False(l.Stats.BlueFlag));
     }
 
     // --- history and deltas ------------------------------------------------------

@@ -423,6 +423,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
                 PitStatus = l.PitStatus,
                 NumPitStops = l.NumPitStops,
                 PenaltiesSec = l.Penalties,
+                FiaFlag = status?.VehicleFiaFlags ?? 0,
                 TotalWarnings = l.TotalWarnings,
                 CornerCuttingWarnings = l.CornerCuttingWarnings,
                 DriverStatus = l.DriverStatus,

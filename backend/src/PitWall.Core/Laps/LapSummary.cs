@@ -23,6 +23,8 @@ public sealed record LapContext
     public int? Warnings { get; init; }
     public int? TrackLimitWarnings { get; init; }
     public bool Flashback { get; init; }
+    public bool YellowFlag { get; init; }
+    public bool BlueFlag { get; init; }
 }
 
 public static class LapSummary
@@ -123,6 +125,8 @@ public static class LapSummary
                 Warnings = ctx.Warnings,
                 TrackLimitWarnings = ctx.TrackLimitWarnings,
                 Flashback = ctx.Flashback,
+                YellowFlag = ctx.YellowFlag,
+                BlueFlag = ctx.BlueFlag,
             },
         };
     }

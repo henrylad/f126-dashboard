@@ -49,6 +49,8 @@ export interface CarRow {
   pitStatus: number;
   numPitStops: number;
   penaltiesSec: number;
+  /** Flag shown to the car: -1 unknown, 0 none, 1 green, 2 blue, 3 yellow. */
+  fiaFlag: number;
   totalWarnings: number;
   /** Track-limit warnings so far. */
   cornerCuttingWarnings: number;

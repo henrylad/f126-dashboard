@@ -74,6 +74,9 @@ export interface LapStats {
   trackLimitWarnings?: number | null;
   /** A flashback rewound into this lap. */
   flashback?: boolean;
+  /** A yellow / blue flag was shown to the car during the lap. */
+  yellowFlag?: boolean;
+  blueFlag?: boolean;
 }
 
 export interface Lap {

@@ -82,6 +82,8 @@ public sealed record CarRow
     public int PitStatus { get; init; }
     public int NumPitStops { get; init; }
     public int PenaltiesSec { get; init; }
+    /// <summary>The flag shown to the car: -1 unknown, 0 none, 1 green, 2 blue, 3 yellow.</summary>
+    public int FiaFlag { get; init; }
     public int TotalWarnings { get; init; }
     /// <summary>Track-limit warnings so far.</summary>
     public int CornerCuttingWarnings { get; init; }

@@ -84,6 +84,10 @@ public sealed record LapStats
     public int? TrackLimitWarnings { get; init; }
     /// <summary>A flashback rewound into this lap.</summary>
     public bool Flashback { get; init; }
+    /// <summary>A yellow flag was shown to the car during the lap (danger ahead: lift, no overtaking).</summary>
+    public bool YellowFlag { get; init; }
+    /// <summary>A blue flag was shown to the car during the lap (a faster car is lapping it).</summary>
+    public bool BlueFlag { get; init; }
 }
 
 /// <summary>A completed lap with its sectors, stats and a trimmed telemetry trace.</summary>
