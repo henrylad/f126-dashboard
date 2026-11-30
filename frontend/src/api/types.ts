@@ -429,5 +429,6 @@ export interface SessionField {
 // --- WebSocket messages (PitWall.Server.Realtime.ServerMessage) ---
 
 export type ServerMessage =
-  | { type: 'history'; laps: LapHistory }
+  /** held: the last full snapshot of the history's session, which may have ended. */
+  | { type: 'history'; laps: LapHistory; held?: Snapshot | null }
   | { type: 'tick'; snapshot: Snapshot; laps: LapDelta };

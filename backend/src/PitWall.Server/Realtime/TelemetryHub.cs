@@ -21,6 +21,8 @@ public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider 
     private int _sentGeneration;
     /// <summary>Your fastest laps on this track from earlier sessions.</summary>
     private IReadOnlyList<Lap> _saved = [];
+    /// <summary>The last snapshot with a session and your car, of the lap history's session.</summary>
+    private Snapshot? _held;
 
     public void Ingest(ReadOnlySpan<byte> packet)
     {
@@ -38,13 +40,15 @@ public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider 
         {
             var snapshot = _aggregator.Snapshot();
             _laps.Update(snapshot);
+            if (snapshot.Session is { } live && snapshot.Player is not null && live.Uid == _laps.SessionUid) _held = snapshot;
+            else if (_held?.Session?.Uid != _laps.SessionUid) _held = null;
             if (_laps.Generation != _sentGeneration)
             {
                 // New session: everyone starts over from a fresh history.
                 _sentGeneration = _laps.Generation;
                 _saved = snapshot.Session is { } s ? library.Fastest(s) : [];
                 if (_saved.Count > 0) logger.SavedLapsLoaded(_saved.Count, snapshot.Session!.TrackId);
-                if (_clients.Count > 0) Broadcast(new HistoryMessage(History()));
+                if (_clients.Count > 0) Broadcast(new HistoryMessage(History(), _held));
             }
             // Always taken, so pending changes don't pile up while nobody is watching.
             var delta = _laps.TakeDelta();
@@ -83,7 +87,7 @@ public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider 
         int open;
         lock (_gate)
         {
-            client.TrySend(ServerMessageJsonContext.Serialize(new HistoryMessage(History())));
+            client.TrySend(ServerMessageJsonContext.Serialize(new HistoryMessage(History(), _held)));
             _clients.Add(client);
             open = _clients.Count;
         }

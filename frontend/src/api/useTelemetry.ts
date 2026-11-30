@@ -34,6 +34,7 @@ export function useTelemetry() {
             held.current = null;
           }
           store.current.loadHistory(msg.laps);
+          if (msg.held?.session?.uid === msg.laps.sessionUid) held.current = msg.held;
           return;
         }
         store.current.applyDelta(msg.laps);

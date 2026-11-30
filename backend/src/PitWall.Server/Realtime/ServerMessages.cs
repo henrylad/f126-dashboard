@@ -13,7 +13,12 @@ namespace PitWall.Server.Realtime;
 public abstract record ServerMessage;
 
 /// <summary>Full lap history: sent on connect and whenever a new session starts.</summary>
-public sealed record HistoryMessage(LapHistory Laps) : ServerMessage;
+/// <param name="Held">
+/// The last snapshot with a session and your car, of the session the lap history belongs
+/// to. After a session ends the live snapshot has neither, so a dashboard that connects
+/// then still has something to show and export.
+/// </param>
+public sealed record HistoryMessage(LapHistory Laps, Snapshot? Held = null) : ServerMessage;
 
 /// <summary>The live snapshot plus what changed in the lap history, ~30 times a second.</summary>
 public sealed record TickMessage(Snapshot Snapshot, LapDelta Laps) : ServerMessage;
