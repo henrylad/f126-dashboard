@@ -163,6 +163,25 @@ public class AggregatorTests
     }
 
     [Fact]
+    public void Keeps_every_cars_tyre_sets()
+    {
+        var state = new TelemetryAggregator(TelemetrySource.Udp, TimeProvider.System);
+        foreach (byte car in new byte[] { 1, 4 })
+        {
+            var p = new TyreSetsPacket { Header = Header(PacketId.TyreSets), CarIdx = car, FittedIdx = 0 };
+            p.Sets[0] = new TyreSetData { ActualTyreCompound = 17, VisualTyreCompound = 17, Wear = (byte)(car * 5), Fitted = true, Available = true };
+            p.Sets[1] = new TyreSetData { ActualTyreCompound = 18, VisualTyreCompound = 18, Available = true };
+            state.Ingest(PacketCodec.Encode(p));
+        }
+
+        var sets = state.Field().TyreSets;
+
+        Assert.Equal([1, 4], sets.Select(s => s.CarIdx));
+        Assert.Equal(20, sets[1].Sets.Sets[0].Wear);
+        Assert.Equal(2, sets[0].Sets.Sets.Count);
+    }
+
+    [Fact]
     public void Has_no_classification_before_the_session_ends() =>
         Assert.Empty(new TelemetryAggregator(TelemetrySource.Udp, TimeProvider.System).Classification());
 }

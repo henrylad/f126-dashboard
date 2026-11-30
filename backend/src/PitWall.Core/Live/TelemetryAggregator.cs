@@ -22,6 +22,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     private readonly PitStopLog _pitStops = new();
     private readonly int[] _bestLapMs = new int[PacketFormat.MaxCars];
     private readonly SessionHistoryPacket?[] _history = new SessionHistoryPacket?[PacketFormat.MaxCars];
+    private readonly TyreSetsPacket?[] _fieldTyreSets = new TyreSetsPacket?[PacketFormat.MaxCars];
     private readonly Queue<long> _packetTimes = new();
 
     private ulong _sessionUid;
@@ -58,6 +59,9 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         {
             Damage = [.. _damageLog.Events],
             PitStops = [.. _pitStops.Stops],
+            TyreSets = [.. Enumerable.Range(0, PacketFormat.MaxCars)
+                .Where(i => _fieldTyreSets[i] is not null)
+                .Select(i => new CarTyreSets(i, BuildTyreSets(_fieldTyreSets[i]!.Value)))],
         };
 
     /// <summary>
@@ -115,7 +119,10 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
             case CarTelemetry2Packet p: _telemetry2 = p; break;
             case MotionExPacket p: _motionEx = p; break;
             case CarSetupsPacket p: _setups = p; break;
-            case TyreSetsPacket p when p.CarIdx == header.PlayerCarIndex: _tyreSets = p; break;
+            case TyreSetsPacket p:
+                if (p.CarIdx < PacketFormat.MaxCars) _fieldTyreSets[p.CarIdx] = p;
+                if (p.CarIdx == header.PlayerCarIndex) _tyreSets = p;
+                break;
             case SessionHistoryPacket p: OnSessionHistory(p); break;
             case FinalClassificationPacket p: _classification = p; break;
             case EventPacket p:
@@ -268,6 +275,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         _classification = null;
         Array.Clear(_bestLapMs);
         Array.Clear(_history);
+        Array.Clear(_fieldTyreSets);
         _feed.Clear();
         _log.Clear();
         _damageLog.Clear();

@@ -15,4 +15,8 @@ public sealed record SessionField(
     public IReadOnlyList<DamageEvent> Damage { get; init; } = [];
     /// <summary>Every car's pit stops.</summary>
     public IReadOnlyList<PitStop> PitStops { get; init; } = [];
+    /// <summary>Every car's tyre sets for the weekend, as the game last reported them.</summary>
+    public IReadOnlyList<CarTyreSets> TyreSets { get; init; } = [];
 }
+
+public sealed record CarTyreSets(int CarIdx, TyreSetsInfo Sets);
