@@ -1,6 +1,4 @@
-using PitWall.Core.Live;
-
-namespace PitWall.Server.Export;
+namespace PitWall.Core.Live;
 
 /// <summary>
 /// The whole field's session for the export: every car's laps and tyre stints, the

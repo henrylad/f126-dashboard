@@ -7,11 +7,11 @@ namespace PitWall.Core.Tests;
 /// <summary>Aggregator behaviour the simulator does not exercise, driven by hand-built packets.</summary>
 public class AggregatorTests
 {
-    private static PacketHeader Header(PacketId id, uint frame = 1) => new()
+    private static PacketHeader Header(PacketId id, uint frame = 1, ulong session = 7) => new()
     {
         PacketFormat = PacketFormat.Version,
         PacketId = id,
-        SessionUid = 7,
+        SessionUid = session,
         SessionTime = frame / 60f,
         FrameIdentifier = frame,
         OverallFrameIdentifier = frame,
@@ -70,6 +70,39 @@ public class AggregatorTests
 
         Assert.Equal(2000, cars[0].AheadM);
         Assert.Null(cars[1].AheadM);
+    }
+
+    [Fact]
+    public void Keeps_a_finished_sessions_field_after_the_game_moves_on()
+    {
+        var state = new TelemetryAggregator(TelemetrySource.Udp, TimeProvider.System);
+        state.Ingest(PacketCodec.Encode(new SessionPacket { Header = Header(PacketId.Session), TrackLength = 5000 }));
+        state.Ingest(PacketCodec.Encode(new EventPacket { Header = Header(PacketId.Event), Code = EventCode.From("CHQF") }));
+        var result = new FinalClassificationPacket { Header = Header(PacketId.FinalClassification), NumCars = 1 };
+        result.Cars[0] = new FinalClassificationData { Position = 1, NumLaps = 12 };
+        state.Ingest(PacketCodec.Encode(result));
+
+        // Back in the menus: the game sends packets with a new session id.
+        state.Ingest(PacketCodec.Encode(new EventPacket { Header = Header(PacketId.Event, session: 8), Code = EventCode.From("SSTA") }));
+
+        Assert.Null(state.Snapshot().Session);
+        var ended = state.Field("7");
+        Assert.NotNull(ended);
+        Assert.Equal("CHQF", Assert.Single(ended.Events).Code);
+        Assert.Equal(12, Assert.Single(ended.Classification).Laps);
+        Assert.Equal("SSTA", Assert.Single(state.Field("8")!.Events).Code);
+        Assert.Null(state.Field("99"));
+    }
+
+    [Fact]
+    public void Keeps_only_the_last_few_finished_sessions()
+    {
+        var state = new TelemetryAggregator(TelemetrySource.Udp, TimeProvider.System);
+        for (ulong uid = 1; uid <= TelemetryAggregator.FinishedSessionsKept + 2; uid++)
+            state.Ingest(PacketCodec.Encode(new EventPacket { Header = Header(PacketId.Event, session: uid), Code = EventCode.From("SSTA") }));
+
+        Assert.Null(state.Field("1"));
+        Assert.NotNull(state.Field("2"));
     }
 
     [Fact]

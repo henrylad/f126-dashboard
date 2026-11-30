@@ -45,6 +45,26 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     /// <summary>Every event of the current session, oldest first.</summary>
     public IReadOnlyList<LoggedEvent> EventLog => _log.Events;
 
+    /// <summary>Sessions that ended (a packet with a new session id arrived) are kept this long for the export.</summary>
+    public const int FinishedSessionsKept = 3;
+
+    private readonly List<SessionField> _finished = [];
+
+    /// <summary>The current session's field: every car's laps and stints, the result and the events.</summary>
+    public SessionField Field() =>
+        new(_sessionUid.ToString(CultureInfo.InvariantCulture), SessionHistory(), Classification(), [.. _log.Events]);
+
+    /// <summary>
+    /// The field of the session with this id: the current one, or one that ended
+    /// recently. When a session ends the game moves on to a new session id (menus, the
+    /// next session) before anyone has exported the old one.
+    /// </summary>
+    public SessionField? Field(string sessionUid)
+    {
+        if (sessionUid == _sessionUid.ToString(CultureInfo.InvariantCulture)) return Field();
+        return _finished.FindLast(f => f.SessionUid == sessionUid);
+    }
+
     /// <summary>Folds in one packet.</summary>
     /// <returns>
     /// When this packet is the first of a new game frame, the player's car as the frame
@@ -188,6 +208,12 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
 
     private void Reset(ulong uid)
     {
+        // Keep what the ending session recorded; sessions with nothing in them (menus) aren't worth a slot.
+        if (_session is not null || _log.Events.Count > 0 || Array.Exists(_history, h => h is not null))
+        {
+            _finished.Add(Field());
+            if (_finished.Count > FinishedSessionsKept) _finished.RemoveAt(0);
+        }
         _sessionUid = uid;
         _frame = null;
         _session = null;

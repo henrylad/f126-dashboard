@@ -59,9 +59,12 @@ public static class PitWallServiceCollectionExtensions
     public static RouteGroupBuilder MapSessionExport(this IEndpointRouteBuilder endpoints, string prefix)
     {
         var group = endpoints.MapGroup(prefix);
-        // Every car's laps and stints, the final classification and every event, as JSON.
-        group.MapGet("/field", (TelemetryHub hub) =>
-            Results.Json(hub.Field(), ServerMessageJsonContext.Default.SessionField));
+        // Every car's laps and stints, the final classification and every event, as JSON;
+        // ?session=<uid> picks a session that has just ended.
+        group.MapGet("/field", (TelemetryHub hub, string? session) =>
+            hub.Field(session) is { } field
+                ? Results.Json(field, ServerMessageJsonContext.Default.SessionField)
+                : Results.NotFound());
         // Your laps at the game's full rate; can be tens of megabytes, so it streams.
         group.MapGet("/frames.csv", async (HttpContext context, TelemetryHub hub) =>
         {

@@ -2,7 +2,6 @@ using Microsoft.Extensions.Options;
 using PitWall.Core.Laps;
 using PitWall.Core.Live;
 using PitWall.Server.Configuration;
-using PitWall.Server.Export;
 using PitWall.Server.Storage;
 
 namespace PitWall.Server.Realtime;
@@ -55,12 +54,16 @@ public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider 
         }
     }
 
-    /// <summary>The whole field's laps, stints, result and events, copied under the lock.</summary>
-    public SessionField Field()
+    /// <summary>
+    /// The whole field's laps, stints, result and events of a session, copied under the
+    /// lock: by default the session the lap history belongs to, which may have ended
+    /// already. Null when that session is no longer known.
+    /// </summary>
+    public SessionField? Field(string? sessionUid = null)
     {
         lock (_gate)
         {
-            return new SessionField(_laps.SessionUid, _aggregator.SessionHistory(), _aggregator.Classification(), [.. _aggregator.EventLog]);
+            return _aggregator.Field(sessionUid ?? _laps.SessionUid);
         }
     }
 
