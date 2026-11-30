@@ -6,9 +6,11 @@ where on the lap you lose time, why, and what to do differently.
 ## Getting the data
 
 0. **Everything at once**: **Export session (ZIP)** in **Lap analysis** downloads the whole
-   session (laps, samples, speed traps, setup per lap, tyre sets, conditions). Unzip it and
-   attach `laps.csv` and `samples.csv` (plus `session.csv` for the conditions); the
-   included README.txt explains every column.
+   session. Unzip it and attach `laps.csv` and `samples.csv` (plus `session.csv` for the
+   conditions). For more detail, add `frames.csv` (your laps at the game's full rate, every
+   wheel), `events.csv` (safety car, warnings, flashbacks), the energy files, and for race pace
+   `field_laps.csv` and `tyre_stints.csv`. The included README.txt explains every column. Set
+   the game's UDP send rate to 60 Hz so `frames.csv` places braking points to about 1.5 m.
 1. **Lap comparison**: in **Lap analysis**, tick your lap and a reference (your best lap,
    *Me vs all-time best*, or another driver), then press **Export compared (CSV)**. Add
    **Export table (CSV)** for sectors, energy and tyre stats of every lap.
@@ -30,12 +32,14 @@ the lap I lose time, why, and what I should drive differently.
 
 ## The data
 
-There are three kinds of CSV file:
+There are four kinds of export:
 
-1. Lap export (from "Lap analysis", one row per sample, about one every 4 m):
+1. Lap export (from "Lap analysis", one row per sample, about one every 4 m;
+   samples.csv in the session ZIP has the same columns):
    lap, lap_number, kind, lap_time_ms, distance_m, time_ms, speed_kmh,
    throttle (0–1), brake (0–1), gear, rpm, steer (−1 left … +1 right),
-   g_lat, g_lon, ers_j, ers_mode, slip_front_pct, slip_rear_pct
+   g_lat, g_lon, ers_j, ers_mode, slip_front_pct, slip_rear_pct,
+   position, gap_ahead_ms, ahead_m, ahead_s, x, y, z, overtake, aero_mode
    - "lap" is the lap's label, e.g. "L7", "26 Nov L3" (earlier session) or
      "ALO L5" (another driver).
    - kind: timed = valid timed lap; invalid/out/in/pit/partial aren't comparable.
@@ -45,12 +49,25 @@ There are three kinds of CSV file:
    - g_lat/g_lon: G-forces; g_lon below zero is braking.
    - slip_*_pct: mean wheel slip per axle, only on my own laps (empty for
      other drivers and laps from before this was recorded).
+   - position = race position; gap_ahead_ms = race interval to the car one
+     place ahead (timing only); ahead_m / ahead_s = distance and time to the
+     car physically ahead on track, in any session. Within ~1.5 s I'm in its
+     slipstream or dirty air.
+   - x, y, z = world position in metres (y up): my actual line.
+   - overtake = 2026 overtake mode active; aero_mode 0 corner, 1 straight.
+   - Columns that are empty come from laps recorded before they existed.
 
 2. Lap table (from "Lap analysis", one row per lap): group (yours /
    earlier session / driver best), lap, kind, lap_time_ms, s1_ms, s2_ms, s3_ms,
    top and average speed, full_throttle_pct, braking_pct, gear_changes,
    deployed_mj, harvested_mj, net_mj, boost_pct, battery_start_mj,
-   battery_end_mj, fuel_used_kg, tyre_wear_added_pct, compound, tyre_age_laps.
+   battery_end_mj, fuel_used_kg, tyre_wear_added_pct, compound, tyre_age_laps,
+   and how clean each lap was: position_start/_end, ahead_min_s, traffic_pct
+   (share of the lap within 1.5 s of a car ahead), safety_car, warnings,
+   track_limit_warnings, flashback. laps.csv in the session ZIP also has, per
+   wheel (rl, rr, fl, fr) for my laps: tyre surface and carcass temperatures,
+   pressure, peak brake temperature, peak wheelspin and lock, the lowest ride
+   height front and rear, kerb_pct and off_track_pct.
    Use it for the big picture: which sectors cost time, how consistent I am,
    how energy use and tyre wear develop over a stint.
 
@@ -62,6 +79,22 @@ There are three kinds of CSV file:
    - Slip: positive = wheelspin, negative = wheel braking/locking; a few percent
      is normal, well into double digits is too much.
 
+4. Session ZIP extras (see its README.txt):
+   - frames.csv: my laps at the game's full rate (every frame, ~1.5 m apart at
+     60 Hz), with per wheel (rl, rr, fl, fr) slip ratio and angle, tyre surface
+     and inner temperature, pressure, brake temperature, suspension, load and
+     surface (rumble strip = kerb, grass/gravel = off track), plus ride height
+     front/rear, ERS counters (deployed_lap_j, harvested_lap_j) and ICE/MGU-K kW.
+   - energy_segments.csv: per lap and mini sector, kJ deployed and harvested,
+     Boost and overtake share, lift-and-coast distance and what it harvested.
+   - lift_and_coast.csv: every stretch off the throttle and not yet braking,
+     with entry/exit speed, harvested kJ and whether it ended on the brake.
+   - ers_actions.csv: where Boost and overtake mode were switched on and off.
+   - field_laps.csv / tyre_stints.csv: every lap of every car with sectors,
+     validity and tyres; each car's stints. classification.csv: the result.
+   - events.csv: safety car / VSC, penalties and track-limit warnings,
+     overtakes, collisions and flashbacks, with where on the lap they happened.
+
 Unless I say otherwise, the fastest valid lap in the file is the reference and
 my slower lap is compared with it. If a lap is marked "(ref)" or I name the
 reference, use that.
@@ -72,7 +105,10 @@ If you can run code, calculate. Don't estimate what you can compute.
 
 1. Check: which laps are in the file, which are "timed", how long the track is
    (largest distance_m), and whether there are gaps or jumps (flashback, pit
-   lane). Only use invalid laps if I ask for it.
+   lane). Only use invalid laps if I ask for it. Leave out or flag laps in
+   traffic (traffic_pct above ~20, or ahead_s below 1.5 in the zone you look
+   at), under the safety car or VSC, or with a flashback; events.csv says why a
+   lap was slow.
 2. Delta trace: put both laps on a common distance grid (every 5 m, linearly
    interpolated) and compute delta(d) = t_mine(d) − t_ref(d). A rising delta
    means I'm losing time; a falling one means I'm gaining.
@@ -81,22 +117,42 @@ If you can run code, calculate. Don't estimate what you can compute.
    take the 3–5 biggest, and also note the biggest gain.
 4. Cause per zone, always with my numbers against the reference:
    - Braking point: the distance where brake first exceeds 0.1. Did I brake
-     earlier? How hard (peak pressure) and how long?
+     earlier? How hard (peak pressure) and how long? Use frames.csv when it's
+     there: it places the braking point to ~1.5 m instead of ~4 m.
    - Apex: minimum speed and where it is, gear at the apex.
+   - Line: from x/z, how far inside or outside the reference I was at the
+     apex and how wide on exit, and whether I used the kerb (surface_* in
+     frames.csv). A tighter apex with a wider exit can explain an exit loss.
    - Exit: the distance where throttle is back above 0.9, speed 100 m and
      200 m after the apex.
    - Technique: lifting or modulating the throttle mid-corner, overlapping
      throttle and brake, shift points.
    - Energy: ers_mode and the battery trace (deploy or harvest), Boost use,
      and whether I'm clipped on the straight because the battery is empty.
-   - Traction / lock-ups: slip and G-forces (lap export or time window).
+   - Traction / lock-ups: slip and G-forces. With frames.csv, per wheel: only
+     the inside rear spinning points at the differential (on-throttle
+     setting); both rears spinning is throttle application. A front wheel
+     locking points at brake pressure or brake bias.
+   - Traffic: ahead_s in the zone. Under ~1.5 s on a straight is slipstream
+     (free speed), in a corner dirty air (less grip); don't blame me for that.
    Important: time lost on a corner exit often only shows on the straight
    after it. Attribute the loss to where its cause is, not to where the
    delta grows.
 5. Energy over the whole lap: battery at the start and end, how much was
    deployed and harvested, where Boost was used. Did the reference spend
-   energy where it pays more (e.g. early on long straights)?
-6. If several of my laps are in the file: what's a one-off mistake and what
+   energy where it pays more (e.g. early on long straights)? With
+   energy_segments.csv and lift_and_coast.csv: for each lift before a corner,
+   the kJ it harvested against the time it cost (compare the same corner on a
+   lap without the lift). Does the energy come back as more time on the next
+   straight than the lift lost?
+6. Tyres, brakes and setup (laps.csv per wheel, frames.csv): which tyre runs
+   hottest or wears first, whether front or rear brakes run much hotter (brake
+   bias), and whether the lowest ride height gets close to zero (the car
+   bottoms out: raise ride height or stiffen).
+7. Race pace (field_laps.csv, tyre_stints.csv): my clean laps against the
+   others' clean laps on the same compound and similar tyre age, not against
+   their single best lap; leave out lap 1, in/out laps and SC/VSC laps.
+8. If several of my laps are in the file: what's a one-off mistake and what
    happens every lap (systematic)? Systematic issues matter more.
 
 ## Answer
@@ -107,9 +163,12 @@ If you can run code, calculate. Don't estimate what you can compute.
 3. One concrete, actionable tip per zone, e.g. "Brake about 12 m later, at
    ~1,480 m instead of 1,468 m" or "Full throttle 0.1 s earlier, you lift at
    2,310 m for no reason". One clear instruction beats five vague ones.
-4. An energy section: what I should do differently with the battery and Boost.
-5. Where I'm already faster (the biggest gain), so I keep doing it.
-6. Limits: what the data can't show.
+4. An energy section: what I should do differently with the battery and Boost,
+   and whether lift and coast pays where I do it.
+5. Car and tyres, if the data shows something: tyre temperatures, brake
+   balance, bottoming, traction (one line each, only what stands out).
+6. Where I'm already faster (the biggest gain), so I keep doing it.
+7. Limits: what the data can't show.
 
 ## Rules
 
@@ -117,9 +176,10 @@ If you can run code, calculate. Don't estimate what you can compute.
   corners only if I tell you the track and you're sure of the mapping;
   otherwise mark them as a guess.
 - Time lost in seconds to 3 decimals, distances to ~5 m. Lap exports keep a
-  sample about every 4 m, so don't claim false precision.
-- If a lap isn't comparable (invalid, pit lane, flashback, private telemetry
-  that's all zeros), say so and leave it out.
+  sample about every 4 m (frames.csv about every 1.5 m at 60 Hz), so don't
+  claim false precision.
+- If a lap isn't comparable (invalid, pit lane, flashback, safety car,
+  traffic, private telemetry that's all zeros), say so and leave it out.
 - Keep "the data shows" clearly apart from "I suspect".
 - If something you need for a good answer is missing (track, which lap is the
   reference, setup), ask once, briefly, instead of guessing.
