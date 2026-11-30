@@ -18,7 +18,11 @@ function fixture() {
     pressureAvg: [22.1, 22.1, 24.3, 24.4], brakeMax: [640, 650, 910, 905], spinMax: [21.5, 8, 0.4, 0.3], lockMax: [2, 2, 14, 3],
     slipPct: [3.2, 0.4, 0.8, 0], rideFrontMin: 6.5, rideRearMin: 31, kerbPct: 4.2, offTrackPct: 0.3,
   } as LapWheelStats;
-  const mine = { ...lap(4, 82_700, [3000, 3100], 'timed', samples), setup, wheels, stats: { ...lap(4, 0, []).stats, speedTrapKmh: 331.5, posStart: 3, posEnd: 2, aheadMinS: 0.42, trafficPct: 37.5, safetyCar: 2, warnings: 1, trackLimitWarnings: 1, flashback: false } };
+  const energy = [
+    { index: 1, fromM: 0, toM: 218.8, timeMs: 3000, deployedJ: 120_000, harvestedJ: 0, boostPct: 100, overtakePct: 0, coastM: 0, coastHarvestJ: 0 },
+    { index: 2, fromM: 218.8, toM: 437.6, timeMs: 3100, deployedJ: 10_000, harvestedJ: 150_000, boostPct: 0, overtakePct: 0, coastM: 42.5, coastHarvestJ: 30_000 },
+  ];
+  const mine = { ...lap(4, 82_700, [3000, 3100], 'timed', samples), setup, wheels, energy, stats: { ...lap(4, 0, []).stats, speedTrapKmh: 331.5, posStart: 3, posEnd: 2, aheadMinS: 0.42, trafficPct: 37.5, safetyCar: 2, warnings: 1, trackLimitWarnings: 1, flashback: false } };
   const theirs = { ...lap(9, 82_200, []), carIdx: 3 };
   const store = new LapView();
   store.loadHistory({
@@ -51,7 +55,7 @@ describe('sessionExport', () => {
   });
 
   it('contains the session, laps, samples and speed traps with a README', () => {
-    expect(Object.keys(files)).toEqual(['README.txt', 'session.csv', 'laps.csv', 'samples.csv', 'speed_traps.csv']);
+    expect(Object.keys(files)).toEqual(['README.txt', 'session.csv', 'laps.csv', 'samples.csv', 'speed_traps.csv', 'energy_segments.csv']);
   });
 
   it('writes the session facts and the current setup', () => {
@@ -89,6 +93,12 @@ describe('sessionExport', () => {
     expect(first).toMatchObject({ position: '3', gap_ahead_ms: '850', ahead_m: '25', ahead_s: '0.5', x: '10.5', y: '2', z: '-40.25', overtake: 'true', aero_mode: '1' });
     // Laps recorded before these channels leave them empty.
     expect(second).toMatchObject({ position: '', gap_ahead_ms: '', ahead_m: '', x: '', overtake: '' });
+  });
+
+  it('splits the energy of your laps into mini sectors', () => {
+    const [first, second] = rows(files['energy_segments.csv']);
+    expect(first).toMatchObject({ lap: 'L4', segment: '1', to_m: '218.8', deployed_kj: '120', net_kj: '-120', boost_pct: '100' });
+    expect(second).toMatchObject({ harvested_kj: '150', net_kj: '140', coast_m: '42.5', coast_harvested_kj: '30' });
   });
 
   it('ranks the speed traps', () => {

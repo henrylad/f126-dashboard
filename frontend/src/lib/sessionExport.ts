@@ -127,6 +127,10 @@ export function sessionExport(snap: Snapshot, store: LapView, now = new Date()):
     .sort((a, b) => b.speedTrapKmh - a.speedTrapKmh)
     .map((c, i): Cell[] => [i + 1, c.name, c.teamId >= 0 ? team(c.teamId).name : '', c.idx, c.isPlayer, c.speedTrapKmh, c.speedTrapLap === 255 ? null : c.speedTrapLap]);
 
+  const mineWith = <K extends 'energy' | 'coasts' | 'ersActions'>(k: K) => laps.filter((o) => o.group === 'yours' && o.lap[k]?.length);
+  const lapCells = (o: Owned): Cell[] => [o.label, o.lap.lap, o.lap.kind, o.lap.timeMs];
+  const kj = (j: number) => j / 1000;
+
   const files = [
     { name: 'README.txt', text: README },
     { name: 'session.csv', text: toCsv(['key', 'value'], session) },
@@ -134,6 +138,18 @@ export function sessionExport(snap: Snapshot, store: LapView, now = new Date()):
     { name: 'samples.csv', text: toCsv(sampleHeader, sampleRows) },
     { name: 'speed_traps.csv', text: toCsv(['rank', 'driver', 'team', 'car_idx', 'is_player', 'speed_trap_kmh', 'lap'], trapRows) },
   ];
+  const energy = mineWith('energy');
+  if (energy.length) {
+    files.push({
+      name: 'energy_segments.csv',
+      text: toCsv(
+        ['lap', 'lap_number', 'kind', 'lap_time_ms', 'segment', 'from_m', 'to_m', 'time_ms', 'deployed_kj', 'harvested_kj', 'net_kj',
+          'boost_pct', 'overtake_pct', 'coast_m', 'coast_harvested_kj'],
+        energy.flatMap((o) => o.lap.energy!.map((e) => [...lapCells(o), e.index, e.fromM, e.toM, e.timeMs, kj(e.deployedJ), kj(e.harvestedJ),
+          kj(e.harvestedJ - e.deployedJ), e.boostPct, e.overtakePct, e.coastM, kj(e.coastHarvestJ)])),
+      ),
+    });
+  }
   if (p?.tyreSets) {
     files.push({
       name: 'tyre_sets.csv',
@@ -188,6 +204,12 @@ samples.csv      Every sample of every lap above, about one every 4 m.
                  x, y, z = world position in metres (y is up) for comparing lines.
                  overtake = 2026 overtake mode active; aero_mode 0 corner, 1 straight.
 speed_traps.csv  Each driver's fastest speed-trap pass this session and its lap.
+energy_segments.csv
+                 Your laps split into the 25 mini sectors: time, energy deployed and
+                 harvested (kJ, from the game's counters, so both can happen in one
+                 stretch), the share in Boost and in overtake mode, and the lift-and-
+                 coast distance (neither pedal above 5 % at > 80 km/h) with what it
+                 harvested. Shows where energy is won and spent on the lap.
 tyre_sets.csv    Your tyre sets for the weekend (when the game sent them):
                  wear, laps left, lap time against the fitted set.
 
