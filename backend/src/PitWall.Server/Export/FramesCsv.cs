@@ -1,0 +1,80 @@
+using System.Globalization;
+using System.Text;
+using PitWall.Core.Laps;
+
+namespace PitWall.Server.Export;
+
+/// <summary>
+/// Your laps at the game's full rate, one row per frame, as CSV. Built line by line so
+/// tens of megabytes stream out without being held in memory twice.
+/// </summary>
+public static class FramesCsv
+{
+    private static readonly string[] Wheels = ["rl", "rr", "fl", "fr"];
+    private static readonly string[] ErsModes = ["none", "medium", "hotlap", "boost"];
+    private static readonly string[] Surfaces =
+        ["tarmac", "rumble strip", "concrete", "rock", "gravel", "mud", "sand", "grass", "water", "cobblestone", "metal", "ridged"];
+
+    private static IEnumerable<string> PerWheel(string name, string unit) => Wheels.Select(w => $"{name}_{w}{unit}");
+
+    public static readonly string[] Header =
+    [
+        "lap", "lap_number", "kind", "session_time_s", "distance_m", "time_ms", "speed_kmh", "throttle", "brake", "steer",
+        "clutch", "gear", "rpm", "g_lat", "g_lon", "g_vert", "x", "y", "z", "position", "gap_ahead_ms", "ahead_m",
+        "ers_j", "ers_mode", "deployed_lap_j", "harvested_lap_j", "ice_kw", "mguk_kw", "overtake", "aero_mode",
+        .. PerWheel("slip", "_pct"), .. PerWheel("slip_angle", "_deg"),
+        .. PerWheel("tyre_surface", "_c"), .. PerWheel("tyre_inner", "_c"), .. PerWheel("tyre_pressure", "_psi"),
+        .. PerWheel("brake_temp", "_c"), .. PerWheel("suspension", "_mm"), .. PerWheel("load", "_n"), .. PerWheel("surface", ""),
+        "ride_height_front_mm", "ride_height_rear_mm",
+    ];
+
+    /// <summary>The header line, then one line per frame of each lap, in lap order.</summary>
+    public static IEnumerable<string> Lines(IEnumerable<(Lap Lap, IReadOnlyList<FrameSample> Frames)> laps)
+    {
+        yield return string.Join(',', Header);
+        var line = new StringBuilder(1024);
+        foreach (var (lap, frames) in laps)
+        {
+            var prefix = $"L{lap.Number},{lap.Number},{Kind(lap.Kind)},";
+            foreach (var f in frames)
+            {
+                line.Clear().Append(prefix);
+                Num(line, f.SessionTime, 3); Num(line, f.D, 2); Num(line, f.T, 0); Num(line, f.Speed, 1);
+                Num(line, f.Throttle, 3); Num(line, f.Brake, 3); Num(line, f.Steer, 3);
+                Num(line, f.Clutch); Num(line, f.Gear); Num(line, f.Rpm);
+                Num(line, f.GLat, 3); Num(line, f.GLon, 3); Num(line, f.GVert, 3);
+                Num(line, f.X, 2); Num(line, f.Y, 2); Num(line, f.Z, 2);
+                Num(line, f.Pos); Num(line, f.GapMs); Num(line, f.AheadM, 1);
+                Num(line, f.Ers, 0); Text(line, f.ErsMode < ErsModes.Length ? ErsModes[f.ErsMode] : f.ErsMode.ToString(CultureInfo.InvariantCulture));
+                Num(line, f.DeployedLapJ, 0); Num(line, f.HarvestedLapJ, 0); Num(line, f.IceKw, 1); Num(line, f.MgukKw, 1);
+                Text(line, f.Overtake ? "true" : "false"); Num(line, f.Aero);
+                Wheel(line, f.Slip, 2); Wheel(line, f.SlipAngle, 2);
+                Wheel(line, f.TyreSurface, 0); Wheel(line, f.TyreInner, 0); Wheel(line, f.TyrePressure, 2);
+                Wheel(line, f.BrakeTemp, 0); Wheel(line, f.Suspension, 2); Wheel(line, f.Load, 0);
+                for (var w = 0; w < 4; w++) Text(line, Surface(f.Surface[w]));
+                Num(line, f.RideFront, 1); Num(line, f.RideRear, 1);
+                line.Length--; // trailing comma
+                yield return line.ToString();
+            }
+        }
+    }
+
+    private static string Kind(LapKind kind) => kind.ToString().ToLowerInvariant();
+
+    private static string Surface(float s) => s >= 0 && s < Surfaces.Length ? Surfaces[(int)s] : ((int)s).ToString(CultureInfo.InvariantCulture);
+
+    private static void Num(StringBuilder b, double v, int digits)
+    {
+        if (double.IsFinite(v)) b.Append(Math.Round(v, digits, MidpointRounding.AwayFromZero).ToString(CultureInfo.InvariantCulture));
+        b.Append(',');
+    }
+
+    private static void Num(StringBuilder b, long v) => b.Append(v.ToString(CultureInfo.InvariantCulture)).Append(',');
+
+    private static void Text(StringBuilder b, string v) => b.Append(v).Append(',');
+
+    private static void Wheel(StringBuilder b, Wheel4 w, int digits)
+    {
+        for (var i = 0; i < 4; i++) Num(b, w[i], digits);
+    }
+}
