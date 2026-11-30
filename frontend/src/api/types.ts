@@ -346,6 +346,84 @@ export interface LapDelta {
   outline: OutlinePatch[];
 }
 
+// --- Session export (GET /api/session/field, PitWall.Server.Export.SessionField) ---
+
+export interface HistoryLap {
+  lap: number;
+  timeMs: number;
+  s1Ms: number;
+  s2Ms: number;
+  s3Ms: number;
+  valid: boolean;
+  s1Valid: boolean;
+  s2Valid: boolean;
+  s3Valid: boolean;
+}
+
+export interface TyreStint {
+  /** Last lap on the set; null while the stint is still running. */
+  endLap: number | null;
+  actualCompound: number;
+  visualCompound: number;
+}
+
+/** Every lap and tyre stint of one car, as the game's session history reports them. */
+export interface CarHistory {
+  carIdx: number;
+  driver: string;
+  teamId: number;
+  isPlayer: boolean;
+  /** Lap number of the car's best lap; 0 before it has one. */
+  bestLap: number;
+  laps: HistoryLap[];
+  stints: TyreStint[];
+}
+
+export interface ClassificationRow {
+  carIdx: number;
+  driver: string;
+  teamId: number;
+  isPlayer: boolean;
+  position: number;
+  laps: number;
+  grid: number;
+  points: number;
+  pitStops: number;
+  resultStatus: number;
+  resultReason: number;
+  bestLapMs: number;
+  /** Seconds, without penalties. */
+  totalRaceTimeS: number;
+  penaltiesS: number;
+  penalties: number;
+  stints: TyreStint[];
+}
+
+export interface CarPlace { lap: number; lapDistance: number }
+
+export interface LoggedEvent {
+  /** Session time, s. */
+  t: number;
+  code: string;
+  text: string;
+  vehicle: number | null;
+  other: number | null;
+  place: CarPlace | null;
+  playerPlace: CarPlace | null;
+  kind: string | null;
+  reason: string | null;
+  value: number | null;
+  lap: number | null;
+  placesGained: number | null;
+}
+
+export interface SessionField {
+  sessionUid: string;
+  history: CarHistory[];
+  classification: ClassificationRow[];
+  events: LoggedEvent[];
+}
+
 // --- WebSocket messages (PitWall.Server.Realtime.ServerMessage) ---
 
 export type ServerMessage =

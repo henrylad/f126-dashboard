@@ -1,6 +1,6 @@
 // Everything the dashboard knows about the current session, as a ZIP of CSV files:
 // session facts, one row per lap, every sample, speed traps and tyre sets.
-import type { SetupInfo, Snapshot } from '../api/types.ts';
+import type { CarHistory, SessionField, SetupInfo, Snapshot, TyreStint } from '../api/types.ts';
 import type { Lap, LapWheelStats } from '../laps/lapMath.ts';
 import type { LapView } from '../laps/lapView.ts';
 import { LAP_EXTRA_HEADER, SAMPLE_EXTRA_HEADER, lapExtra, sampleExtra, toCsv, type Cell } from './csv.ts';
@@ -43,9 +43,48 @@ const wheelCells = (w: LapWheelStats | null | undefined): Cell[] =>
   w ? [...WHEEL_STATS.flatMap(([k]) => w[k] as number[]), w.rideFrontMin, w.rideRearMin, w.kerbPct, w.offTrackPct]
     : new Array<Cell>(WHEEL_HEADER.length).fill(null);
 
+const compoundName = (visual: number) => COMPOUNDS[visual] ?? String(visual);
+const actualName = (actual: number) => ACTUAL_TO_LABEL[actual] ?? String(actual);
+
+/** The stint a lap was driven in, with its first lap; the last stint runs on. */
+function stintOf(stints: TyreStint[], lap: number): { stint: TyreStint; index: number; startLap: number } | null {
+  let start = 1;
+  for (let i = 0; i < stints.length; i++) {
+    const end = stints[i].endLap;
+    if (end === null || lap <= end || i === stints.length - 1) return { stint: stints[i], index: i, startLap: start };
+    start = end + 1;
+  }
+  return null;
+}
+
+/** Every lap of every car from the game's session history, with the tyres it was driven on. */
+function fieldLapsCsv(history: CarHistory[]): string {
+  const rows: Cell[][] = [];
+  for (const car of history) {
+    const t = car.teamId >= 0 ? team(car.teamId).name : '';
+    for (const l of car.laps) {
+      const s = stintOf(car.stints, l.lap);
+      rows.push([
+        car.driver, t, car.carIdx, car.isPlayer, l.lap, l.timeMs || null, l.s1Ms || null, l.s2Ms || null, l.s3Ms || null,
+        l.valid, l.s1Valid, l.s2Valid, l.s3Valid, l.lap === car.bestLap,
+        s ? s.index + 1 : null, s ? compoundName(s.stint.visualCompound) : null, s ? actualName(s.stint.actualCompound) : null,
+        s ? l.lap - s.startLap + 1 : null,
+      ]);
+    }
+  }
+  return toCsv([
+    'driver', 'team', 'car_idx', 'is_player', 'lap', 'lap_time_ms', 's1_ms', 's2_ms', 's3_ms', 'valid', 's1_valid', 's2_valid', 's3_valid',
+    'is_best', 'stint', 'compound', 'actual_compound', 'laps_on_set',
+  ], rows);
+}
+
 interface Owned { lap: Lap; group: 'yours' | 'driver best'; driver: string; team: string; label: string }
 
-export function sessionExport(snap: Snapshot, store: LapView, now = new Date()): { name: string; data: Uint8Array<ArrayBuffer> } {
+/**
+ * @param field The whole field's laps, result and events from the server (GET /api/session/field);
+ *   without it the field files are left out.
+ */
+export function sessionExport(snap: Snapshot, store: LapView, now = new Date(), field?: SessionField | null): { name: string; data: Uint8Array<ArrayBuffer> } {
   const s = snap.session;
   const p = snap.player;
   const car = (idx: number) => snap.cars.find((c) => c.idx === idx);
@@ -171,6 +210,7 @@ export function sessionExport(snap: Snapshot, store: LapView, now = new Date()):
       ),
     });
   }
+  if (field?.history.length) files.push({ name: 'field_laps.csv', text: fieldLapsCsv(field.history) });
   if (p?.tyreSets) {
     files.push({
       name: 'tyre_sets.csv',
@@ -239,6 +279,10 @@ lift_and_coast.csv
                  lifting gains energy or only costs time.
 ers_actions.csv  Every switch of Boost, overtake mode and deploy mode on your laps, to
                  the frame: where on the lap, when, and the battery charge (MJ).
+field_laps.csv   Every lap of every car this session as the game timed it (not just
+                 their best): lap time, sectors, which were valid, whether it is the
+                 car's best, and the tyre stint, compound and laps on that set. Compare
+                 your race pace with theirs, lap by lap.
 tyre_sets.csv    Your tyre sets for the weekend (when the game sent them):
                  wear, laps left, lap time against the fitted set.
 

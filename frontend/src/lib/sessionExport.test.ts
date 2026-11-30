@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CarRow, PlayerDetail, SetupInfo, Snapshot } from '../api/types.ts';
+import type { CarRow, PlayerDetail, SessionField, SetupInfo, Snapshot } from '../api/types.ts';
 import { LapView } from '../laps/lapView.ts';
 import type { LapWheelStats } from '../laps/lapMath.ts';
 import { lap, sample } from '../laps/testLaps.ts';
@@ -39,7 +39,19 @@ function fixture() {
     source: 'sim', gameVersion: '1.25', sessionTime: 400, cars, player, events: [],
     session: { uid: 's1', trackId: 42, trackLength: 5470, sessionType: 15, totalLaps: 30, weather: 1, trackTemp: 41, airTemp: 28 },
   } as unknown as Snapshot;
-  return { snap, store };
+  const hl = (n: number, timeMs: number, valid = true) => ({ lap: n, timeMs, s1Ms: 27_000, s2Ms: 30_000, s3Ms: timeMs - 57_000, valid, s1Valid: valid, s2Valid: true, s3Valid: true });
+  const field: SessionField = {
+    sessionUid: 's1',
+    history: [
+      { carIdx: 0, driver: 'VERSTAPPEN', teamId: 478, isPlayer: true, bestLap: 2, laps: [hl(1, 84_000), hl(2, 82_700), hl(3, 83_100)],
+        stints: [{ endLap: 2, actualCompound: 17, visualCompound: 17 }, { endLap: null, actualCompound: 18, visualCompound: 18 }] },
+      { carIdx: 3, driver: 'NORRIS', teamId: 484, isPlayer: false, bestLap: 1, laps: [hl(1, 82_200), hl(2, 82_900, false)],
+        stints: [{ endLap: null, actualCompound: 16, visualCompound: 16 }] },
+    ],
+    classification: [],
+    events: [],
+  };
+  return { snap, store, field };
 }
 
 const rows = (csv: string) => {
@@ -48,8 +60,8 @@ const rows = (csv: string) => {
 };
 
 describe('sessionExport', () => {
-  const { snap, store } = fixture();
-  const out = sessionExport(snap, store, new Date('2026-11-27T10:00:00Z'));
+  const { snap, store, field } = fixture();
+  const out = sessionExport(snap, store, new Date('2026-11-27T10:00:00Z'), field);
   const files = unzip(out.data);
 
   it('names the file after the track and time', () => {
@@ -57,7 +69,7 @@ describe('sessionExport', () => {
   });
 
   it('contains the session, laps, samples and speed traps with a README', () => {
-    expect(Object.keys(files)).toEqual(['README.txt', 'session.csv', 'laps.csv', 'samples.csv', 'speed_traps.csv', 'energy_segments.csv', 'lift_and_coast.csv', 'ers_actions.csv']);
+    expect(Object.keys(files)).toEqual(['README.txt', 'session.csv', 'laps.csv', 'samples.csv', 'speed_traps.csv', 'energy_segments.csv', 'lift_and_coast.csv', 'ers_actions.csv', 'field_laps.csv']);
   });
 
   it('writes the session facts and the current setup', () => {
@@ -114,6 +126,19 @@ describe('sessionExport', () => {
     expect(rows(files['ers_actions.csv'])).toEqual([
       { lap: 'L4', lap_number: '4', kind: 'timed', lap_time_ms: '82700', distance_m: '4210.5', time_ms: '61250', action: 'overtake on', battery_mj: '2.15' },
     ]);
+  });
+
+  it('writes every lap of every car with the tyres it was driven on', () => {
+    const laps = rows(files['field_laps.csv']);
+    expect(laps).toHaveLength(5);
+    expect(laps[1]).toMatchObject({ driver: 'VERSTAPPEN', team: 'Red Bull Racing', lap: '2', lap_time_ms: '82700', s3_ms: '25700', is_best: 'true', stint: '1', compound: 'medium', laps_on_set: '2' });
+    expect(laps[2]).toMatchObject({ lap: '3', stint: '2', compound: 'hard', actual_compound: 'C3', laps_on_set: '1' });
+    expect(laps[4]).toMatchObject({ driver: 'NORRIS', lap: '2', valid: 'false', is_best: 'false', compound: 'soft' });
+  });
+
+  it('leaves out the field files without the server\'s field data', () => {
+    const { snap: s2, store: st2 } = fixture();
+    expect(Object.keys(unzip(sessionExport(s2, st2).data))).not.toContain('field_laps.csv');
   });
 
   it('ranks the speed traps', () => {
