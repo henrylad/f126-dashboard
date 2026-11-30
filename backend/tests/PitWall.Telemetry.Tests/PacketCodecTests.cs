@@ -25,6 +25,7 @@ public class PacketCodecTests
         { nameof(MotionExPacket), PacketCodec.SizeOf<MotionExPacket>(), 273 },
         { nameof(CarSetupsPacket), PacketCodec.SizeOf<CarSetupsPacket>(), 1233 },
         { nameof(TyreSetsPacket), PacketCodec.SizeOf<TyreSetsPacket>(), 231 },
+        { nameof(FinalClassificationPacket), PacketCodec.SizeOf<FinalClassificationPacket>(), 1134 },
     };
 
     [Theory]
@@ -129,6 +130,32 @@ public class PacketCodecTests
         Assert.Equal(-450, got.Sets[3].LapDeltaTime);
         Assert.True(got.Sets[3].Fitted);
         Assert.Equal(3, got.FittedIdx);
+    }
+
+    [Fact]
+    public void Reads_the_final_classification_at_the_published_offsets()
+    {
+        var bytes = PacketCodec.Encode(new FinalClassificationPacket { Header = Header(PacketId.FinalClassification) });
+        var car2 = PacketCodec.HeaderSize + 1 + 2 * 46;
+        bytes[PacketCodec.HeaderSize] = 22;           // number of cars
+        bytes[car2] = 4;                              // position
+        bytes[car2 + 6] = 2;                          // result reason: finished
+        BitConverter.TryWriteBytes(bytes.AsSpan(car2 + 7), 91_234u);    // best lap
+        BitConverter.TryWriteBytes(bytes.AsSpan(car2 + 11), 5_432.1);   // race time
+        bytes[car2 + 21] = 2;                         // stints
+        bytes[car2 + 22 + 8 + 1] = 18;                // second stint, visual compound
+        bytes[car2 + 22 + 16] = 19;                   // first stint end lap
+
+        var got = Assert.IsType<FinalClassificationPacket>(PacketCodec.Decode(bytes).Packet);
+
+        Assert.Equal(22, got.NumCars);
+        Assert.Equal(4, got.Cars[2].Position);
+        Assert.Equal(2, got.Cars[2].ResultReason);
+        Assert.Equal(91_234u, got.Cars[2].BestLapTimeInMs);
+        Assert.Equal(5_432.1, got.Cars[2].TotalRaceTime);
+        Assert.Equal(2, got.Cars[2].NumTyreStints);
+        Assert.Equal(18, got.Cars[2].TyreStintsVisual[1]);
+        Assert.Equal(19, got.Cars[2].TyreStintsEndLaps[0]);
     }
 
     [Fact]
