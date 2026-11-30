@@ -77,6 +77,19 @@ public sealed class DashboardSocketTests(DashboardSocketTests.SimServer server) 
         Assert.Contains(field.GetProperty("events").EnumerateArray(), e => e.GetProperty("code").GetString() == "LGOT");
     }
 
+    [Fact]
+    public async Task Serves_your_full_rate_frames_as_csv()
+    {
+        using var client = server.CreateClient();
+        using var response = await client.GetAsync(new Uri("/api/session/frames.csv", UriKind.Relative), TestContext.Current.CancellationToken);
+        var csv = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal("text/csv", response.Content.Headers.ContentType?.MediaType);
+        // No lap is finished this early in the simulated race: just the header.
+        Assert.StartsWith("lap,lap_number,kind,session_time_s,", csv);
+        Assert.EndsWith("ride_height_rear_mm\n", csv);
+    }
+
     private static async Task<JsonDocument> ReceiveAsync(WebSocket socket, CancellationToken ct)
     {
         using var message = new MemoryStream();

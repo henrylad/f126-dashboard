@@ -64,6 +64,18 @@ public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider 
         }
     }
 
+    /// <summary>Your laps that still have their full-rate frames, oldest first. The frames are never changed once archived.</summary>
+    public IReadOnlyList<(Lap Lap, IReadOnlyList<FrameSample> Frames)> Frames()
+    {
+        var result = new List<(Lap, IReadOnlyList<FrameSample>)>();
+        lock (_gate)
+        {
+            foreach (var lap in _laps.Laps)
+                if (_laps.Detail(lap.Id) is { } frames) result.Add((lap, frames));
+        }
+        return result;
+    }
+
     public DashboardClient Connect()
     {
         var client = new DashboardClient();

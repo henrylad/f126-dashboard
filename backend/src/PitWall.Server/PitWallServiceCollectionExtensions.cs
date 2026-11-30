@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using PitWall.Core.Live;
 using PitWall.Server.Configuration;
 using PitWall.Server.Ingestion;
+using PitWall.Server.Export;
 using PitWall.Server.Realtime;
 using PitWall.Server.Storage;
 
@@ -61,6 +62,18 @@ public static class PitWallServiceCollectionExtensions
         // Every car's laps and stints, the final classification and every event, as JSON.
         group.MapGet("/field", (TelemetryHub hub) =>
             Results.Json(hub.Field(), ServerMessageJsonContext.Default.SessionField));
+        // Your laps at the game's full rate; can be tens of megabytes, so it streams.
+        group.MapGet("/frames.csv", async (HttpContext context, TelemetryHub hub) =>
+        {
+            var laps = hub.Frames();
+            context.Response.ContentType = "text/csv; charset=utf-8";
+            await using var writer = new StreamWriter(context.Response.Body, new System.Text.UTF8Encoding(false), 64 * 1024);
+            foreach (var line in FramesCsv.Lines(laps))
+            {
+                await writer.WriteAsync(line.AsMemory(), context.RequestAborted);
+                await writer.WriteAsync("\n".AsMemory(), context.RequestAborted);
+            }
+        });
         return group;
     }
 }
