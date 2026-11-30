@@ -37,6 +37,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     private TyreSetsPacket? _tyreSets;
     private FinalClassificationPacket? _classification;
     private long? _lastPacketAt;
+    private uint? _frame;
     private int? _wrongFormat;
 
     public TelemetrySource Source => source;
@@ -44,9 +45,14 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     /// <summary>Every event of the current session, oldest first.</summary>
     public IReadOnlyList<LoggedEvent> EventLog => _log.Events;
 
-    public void Ingest(ReadOnlySpan<byte> data)
+    /// <summary>Folds in one packet.</summary>
+    /// <returns>
+    /// When this packet is the first of a new game frame, the player's car as the frame
+    /// before it ended (all of that frame's packets applied); otherwise null.
+    /// </returns>
+    public PlayerFrame? Ingest(ReadOnlySpan<byte> data)
     {
-        if (data.Length < PacketCodec.HeaderSize) return;
+        if (data.Length < PacketCodec.HeaderSize) return null;
         var result = PacketCodec.Decode(data);
 
         var now = NowMs();
@@ -54,11 +60,15 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         _packetTimes.Enqueue(now);
 
         if (result.Status == DecodeStatus.WrongFormat) _wrongFormat = result.Header.PacketFormat;
-        if (result.Packet is not { } packet) return;
+        if (result.Packet is not { } packet) return null;
 
         _wrongFormat = null;
         var header = result.Header;
         if (header.SessionUid != _sessionUid) Reset(header.SessionUid);
+        // The overall frame identifier never goes back, not even after a flashback.
+        PlayerFrame? completed = null;
+        if (_frame is { } last && header.OverallFrameIdentifier > last) completed = PlayerFrame();
+        if (_frame is null || header.OverallFrameIdentifier > _frame) _frame = header.OverallFrameIdentifier;
         _header = header;
 
         switch (packet)
@@ -81,6 +91,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
                 _log.Add(header.SessionTime, p, header.PlayerCarIndex, DriverName, PlaceOf);
                 break;
         }
+        return completed;
     }
 
     public Snapshot Snapshot()
@@ -178,6 +189,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     private void Reset(ulong uid)
     {
         _sessionUid = uid;
+        _frame = null;
         _session = null;
         _participants = null;
         _motion = null;

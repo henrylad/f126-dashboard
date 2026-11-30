@@ -81,6 +81,23 @@ public class SimulatedRaceTests
     }
 
     [Fact]
+    public void Reports_each_game_frame_once_it_is_complete()
+    {
+        var sim = new RaceSimulator(new Random(42));
+        var state = new TelemetryAggregator(TelemetrySource.Sim, TimeProvider.System);
+        foreach (var packet in sim.Start()) state.Ingest(packet);
+        var frames = new List<PlayerFrame>();
+        for (var tick = 0; tick < 3 * RaceSimulator.TickHz; tick++)
+            foreach (var packet in sim.Tick())
+                if (state.Ingest(packet) is { } frame) frames.Add(frame);
+
+        // The session packet only comes every 15 frames; from then on every frame is reported.
+        Assert.InRange(frames.Count, 3 * RaceSimulator.TickHz - 16, 3 * RaceSimulator.TickHz - 1);
+        Assert.Equal(frames.Count, frames.Select(f => f.Detail.SessionTime).Distinct().Count());
+        Assert.True(frames.Zip(frames.Skip(1)).All(p => p.Second.Detail.SessionTime > p.First.Detail.SessionTime));
+    }
+
+    [Fact]
     public void Player_detail_carries_chassis_setup_and_lap_data()
     {
         var player = Run(seconds: 5).State.Snapshot().Player;
