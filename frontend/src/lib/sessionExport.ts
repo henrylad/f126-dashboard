@@ -178,13 +178,17 @@ interface Owned { lap: Lap; group: 'yours' | 'driver best'; driver: string; team
  * frames) and builds the ZIP. Either part is left out when the server cannot give
  * it, so the export still works against an older server.
  */
+/** CSV files the server builds itself, because they need data only it holds (full-rate frames). */
+export const SERVER_CSV = ['frames.csv', 'field_frames.csv', 'corners.csv', 'corner_summary.csv'] as const;
+
 export async function fetchSessionExport(snap: Snapshot, store: LapView, get: typeof fetch = fetch, now = new Date()) {
   // Asked for by session, so a session that has already ended still exports in full.
   const q = `?session=${encodeURIComponent(store.sessionUid)}`;
-  const [field, frames] = await Promise.all([
+  const [field, ...csv] = await Promise.all([
     get(`/api/session/field${q}`).then((r) => (r.ok ? (r.json() as Promise<SessionField>) : null)).catch(() => null),
-    get(`/api/session/frames.csv${q}`).then((r) => (r.ok ? r.text() : null)).catch(() => null),
+    ...SERVER_CSV.map((name) => get(`/api/session/${name}${q}`).then((r) => (r.ok ? r.text() : null)).catch(() => null)),
   ]);
+  const frames = Object.fromEntries(SERVER_CSV.map((name, i) => [name, csv[i]]));
   // A session change between the dashboard's laps and this request would mix two sessions.
   const sameSession = field && field.sessionUid === store.sessionUid;
   const { name, files } = sessionFiles(snap, store, now, sameSession ? field : null, sameSession ? frames : null);
@@ -204,18 +208,18 @@ export async function fetchPreviousSessionExport(get: typeof fetch = fetch, now 
 /**
  * @param field The whole field's laps, result and events from the server (GET /api/session/field);
  *   without it the field files are left out.
- * @param frames frames.csv from the server (GET /api/session/frames.csv): your laps at full rate.
+ * @param serverCsv The server's own CSV files by name (frames.csv, field_frames.csv, corners.csv, corner_summary.csv).
  */
 export function sessionExport(
-  snap: Snapshot, store: LapView, now = new Date(), field?: SessionField | null, frames?: string | null,
+  snap: Snapshot, store: LapView, now = new Date(), field?: SessionField | null, serverCsv?: Record<string, string | null> | null,
 ): { name: string; data: Uint8Array<ArrayBuffer> } {
-  const { name, files } = sessionFiles(snap, store, now, field, frames);
+  const { name, files } = sessionFiles(snap, store, now, field, serverCsv);
   return { name, data: zip(files, now) };
 }
 
 /** The export's files and the ZIP's name. */
 function sessionFiles(
-  snap: Snapshot, store: LapView, now: Date, field?: SessionField | null, frames?: string | null,
+  snap: Snapshot, store: LapView, now: Date, field?: SessionField | null, serverCsv?: Record<string, string | null> | null,
 ): { name: string; files: { name: string; text: string }[] } {
   const s = snap.session;
   const p = snap.player;
@@ -316,8 +320,11 @@ function sessionFiles(
     { name: 'samples.csv', text: toCsv(sampleHeader, sampleRows) },
     { name: 'speed_traps.csv', text: toCsv(['rank', 'driver', 'team', 'car_idx', 'is_player', 'speed_trap_kmh', 'lap'], trapRows) },
   ];
-  // Just a header line when no lap has kept its frames.
-  if (frames && frames.indexOf('\n') < frames.length - 1) files.push({ name: 'frames.csv', text: frames });
+  // Left out when they are just a header line (no lap has kept its frames yet).
+  for (const name of SERVER_CSV) {
+    const text = serverCsv?.[name];
+    if (typeof text === 'string' && text.indexOf('\n') < text.length - 1) files.push({ name, text });
+  }
   const energy = mineWith('energy');
   if (energy.length) {
     files.push({
@@ -479,6 +486,26 @@ frames.csv       Your laps at the game's full UDP rate (set it to 60 Hz in the g
                  pressure (psi), brake temperature (C), suspension travel (mm), load
                  (N) and the surface under it (kerbs = rumble strip), plus front and
                  rear ride height (mm). Kept for your latest 40 laps and your best.
+                 Also brake bias, fuel mix, traction control, ABS, pit limiter and the
+                 flag shown, and the car's balance: balance_deg (front minus rear slip
+                 angle; > 0 understeer, < 0 oversteer), side_slip_deg (how much the car
+                 slides), yaw_rate_deg_s, wheel_angle_deg (steered front wheels), roll and
+                 pitch, and per wheel speed, lateral/longitudinal force and camber.
+field_frames.csv Every other driver's fastest lap at full rate, same columns after a
+                 driver column. Their extended-motion columns (slip, suspension, load,
+                 ride height, balance, forces) are empty: only your car sends them.
+corners.csv      The corners, found on your fastest lap (from where it slows by at least
+                 15 km/h), and how each lap took each one: braking point (brake > 10 %),
+                 lift point (throttle < 90 %), peak brake, apex, minimum speed and gear,
+                 back on the throttle, exit speed, time through the corner, time over the
+                 corner's stretch (half the straights either side; they add up to the lap
+                 time), its gap to your fastest lap, and the balance on entry, at the
+                 apex and on exit (your laps only).
+corner_summary.csv
+                 Each corner over your timed laps: its stretch, the best time and the lap
+                 that set it, and how consistent you were (mean and standard deviation of
+                 the stretch time, braking point and minimum speed). The last row is the
+                 theoretical best lap (sum of the best stretches).
 samples.csv      Every sample of every lap above, about one every 4 m.
                  throttle/brake 0..1, steer -1 (left) .. +1 (right), g_lon < 0 = braking,
                  ers_j = battery charge in joules, ers_mode = deploy mode,

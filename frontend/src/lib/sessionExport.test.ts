@@ -251,8 +251,8 @@ describe('sessionExport', () => {
   it('adds your full-rate frames when the server sent any', () => {
     const { snap: s2, store: st2 } = fixture();
     const frames = 'lap,distance_m\nL4,0.5\nL4,1.9\n';
-    expect(unzip(sessionExport(s2, st2, new Date(), null, frames).data)['frames.csv']).toBe(frames);
-    expect(Object.keys(unzip(sessionExport(s2, st2, new Date(), null, 'lap,distance_m\n').data))).not.toContain('frames.csv');
+    expect(unzip(sessionExport(s2, st2, new Date(), null, { 'frames.csv': frames }).data)['frames.csv']).toBe(frames);
+    expect(Object.keys(unzip(sessionExport(s2, st2, new Date(), null, { 'frames.csv': 'lap,distance_m\n' }).data))).not.toContain('frames.csv');
   });
 
   it('ranks the speed traps', () => {
@@ -266,18 +266,20 @@ describe('fetchSessionExport', () => {
   it('fetches the field data and frames of the session from the server', async () => {
     const { snap, store, field } = fixture();
     const asked: string[] = [];
-    const get = ((url: string) => { asked.push(url); return reply(url.includes('/field') ? field : 'lap\nL4\n'); }) as typeof fetch;
+    const get = ((url: string) => { asked.push(url); return reply(url.includes('/field?') ? field : 'lap\nL4\n'); }) as typeof fetch;
     const files = unzip((await fetchSessionExport(snap, store, get)).data);
     expect(Object.keys(files)).toContain('field_laps.csv');
     expect(files['frames.csv']).toBe('lap\nL4\n');
-    expect(asked).toEqual(['/api/session/field?session=s1', '/api/session/frames.csv?session=s1']);
+    expect(asked).toEqual(['/api/session/field?session=s1', '/api/session/frames.csv?session=s1', '/api/session/field_frames.csv?session=s1',
+      '/api/session/corners.csv?session=s1', '/api/session/corner_summary.csv?session=s1']);
+    expect(files['corners.csv']).toBe('lap\nL4\n');
   });
 
   it('still exports when the server cannot help, or is on another session', async () => {
     const { snap, store, field } = fixture();
     const down = (() => Promise.reject(new Error('offline'))) as typeof fetch;
     expect(Object.keys(unzip((await fetchSessionExport(snap, store, down)).data))).toContain('laps.csv');
-    const other = ((url: string) => reply(url.includes('/field') ? { ...field, sessionUid: 'other' } : 'lap\nL4\n')) as typeof fetch;
+    const other = ((url: string) => reply(url.includes('/field?') ? { ...field, sessionUid: 'other' } : 'lap\nL4\n')) as typeof fetch;
     const files = Object.keys(unzip((await fetchSessionExport(snap, store, other)).data));
     expect(files).not.toContain('field_laps.csv');
     expect(files).not.toContain('frames.csv');
@@ -294,7 +296,7 @@ describe('fetchPreviousSessionExport', () => {
     const asked: string[] = [];
     const get = ((url: string) => {
       asked.push(url);
-      return reply(url.endsWith('/previous') ? { laps, held: snap } : url.includes('/field') ? field : 'lap\nL4\n');
+      return reply(url.endsWith('/previous') ? { laps, held: snap } : url.includes('/field?') ? field : 'lap\nL4\n');
     }) as typeof fetch;
 
     const out = await fetchPreviousSessionExport(get, new Date('2026-11-27T10:00:00Z'));
