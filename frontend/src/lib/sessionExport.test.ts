@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CarRow, PlayerDetail, SetupInfo, Snapshot } from '../api/types.ts';
 import { LapView } from '../laps/lapView.ts';
+import type { LapWheelStats } from '../laps/lapMath.ts';
 import { lap, sample } from '../laps/testLaps.ts';
 import { sessionExport } from './sessionExport.ts';
 import { unzip } from './testZip.ts';
@@ -12,7 +13,12 @@ function fixture() {
     { ...sample(0, 0, 180), pos: 3, gapMs: 850, aheadM: 25, x: 10.5, y: 2, z: -40.25, ot: true, aero: 1 },
     sample(1000, 82_700),
   ];
-  const mine = { ...lap(4, 82_700, [3000, 3100], 'timed', samples), setup, stats: { ...lap(4, 0, []).stats, speedTrapKmh: 331.5, posStart: 3, posEnd: 2, aheadMinS: 0.42, trafficPct: 37.5, safetyCar: 2, warnings: 1, trackLimitWarnings: 1, flashback: false } };
+  const wheels = {
+    surfaceAvg: [95, 96, 101, 103], surfaceMax: [104, 105, 110, 115], innerAvg: [100, 100, 104, 104], innerMax: [102, 102, 107, 108],
+    pressureAvg: [22.1, 22.1, 24.3, 24.4], brakeMax: [640, 650, 910, 905], spinMax: [21.5, 8, 0.4, 0.3], lockMax: [2, 2, 14, 3],
+    slipPct: [3.2, 0.4, 0.8, 0], rideFrontMin: 6.5, rideRearMin: 31, kerbPct: 4.2, offTrackPct: 0.3,
+  } as LapWheelStats;
+  const mine = { ...lap(4, 82_700, [3000, 3100], 'timed', samples), setup, wheels, stats: { ...lap(4, 0, []).stats, speedTrapKmh: 331.5, posStart: 3, posEnd: 2, aheadMinS: 0.42, trafficPct: 37.5, safetyCar: 2, warnings: 1, trackLimitWarnings: 1, flashback: false } };
   const theirs = { ...lap(9, 82_200, []), carIdx: 3 };
   const store = new LapView();
   store.loadHistory({
@@ -64,6 +70,13 @@ describe('sessionExport', () => {
     expect(mine).toMatchObject({ position_start: '3', position_end: '2', positions_gained: '1', ahead_min_s: '0.42', traffic_pct: '37.5',
       safety_car: 'virtual safety car', warnings: '1', track_limit_warnings: '1', flashback: 'false' });
     expect(theirs).toMatchObject({ position_start: '', traffic_pct: '', safety_car: '' });
+  });
+
+  it('summarises every wheel of your laps', () => {
+    const [mine, theirs] = rows(files['laps.csv']);
+    expect(mine).toMatchObject({ tyre_surface_avg_fr_c: '103', spin_max_rl_pct: '21.5', lock_max_fl_pct: '14', brake_temp_max_fl_c: '910',
+      tyre_pressure_avg_fl_psi: '24.3', ride_height_front_min_mm: '6.5', kerb_pct: '4.2', off_track_pct: '0.3' });
+    expect(theirs).toMatchObject({ tyre_surface_avg_fr_c: '', kerb_pct: '' });
   });
 
   it('writes every sample of every lap', () => {

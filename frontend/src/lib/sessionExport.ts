@@ -1,7 +1,7 @@
 // Everything the dashboard knows about the current session, as a ZIP of CSV files:
 // session facts, one row per lap, every sample, speed traps and tyre sets.
 import type { SetupInfo, Snapshot } from '../api/types.ts';
-import type { Lap } from '../laps/lapMath.ts';
+import type { Lap, LapWheelStats } from '../laps/lapMath.ts';
 import type { LapView } from '../laps/lapView.ts';
 import { LAP_EXTRA_HEADER, SAMPLE_EXTRA_HEADER, lapExtra, sampleExtra, toCsv, type Cell } from './csv.ts';
 import { code } from './format.ts';
@@ -26,6 +26,22 @@ const setupCells = (s: SetupInfo | null | undefined): Cell[] =>
   s ? [...SETUP.map(([k]) => s[k] as number), ...s.tyresPressure] : new Array<Cell>(SETUP_HEADER.length).fill(null);
 
 const MINIS = 25;
+
+/** Per-wheel lap summary (your laps recorded by frame), in [RL, RR, FL, FR] order. */
+const WHEELS = ['rl', 'rr', 'fl', 'fr'];
+const WHEEL_STATS: [keyof LapWheelStats, string][] = [
+  ['surfaceAvg', 'tyre_surface_avg_{w}_c'], ['surfaceMax', 'tyre_surface_max_{w}_c'],
+  ['innerAvg', 'tyre_inner_avg_{w}_c'], ['innerMax', 'tyre_inner_max_{w}_c'],
+  ['pressureAvg', 'tyre_pressure_avg_{w}_psi'], ['brakeMax', 'brake_temp_max_{w}_c'],
+  ['spinMax', 'spin_max_{w}_pct'], ['lockMax', 'lock_max_{w}_pct'], ['slipPct', 'slip_over_10pct_{w}_pct'],
+];
+const WHEEL_HEADER = [
+  ...WHEEL_STATS.flatMap(([, name]) => WHEELS.map((w) => name.replace('{w}', w))),
+  'ride_height_front_min_mm', 'ride_height_rear_min_mm', 'kerb_pct', 'off_track_pct',
+];
+const wheelCells = (w: LapWheelStats | null | undefined): Cell[] =>
+  w ? [...WHEEL_STATS.flatMap(([k]) => w[k] as number[]), w.rideFrontMin, w.rideRearMin, w.kerbPct, w.offTrackPct]
+    : new Array<Cell>(WHEEL_HEADER.length).fill(null);
 
 interface Owned { lap: Lap; group: 'yours' | 'driver best'; driver: string; team: string; label: string }
 
@@ -76,6 +92,7 @@ export function sessionExport(snap: Snapshot, store: LapView, now = new Date()):
     'deployed_mj', 'harvested_mj', 'net_mj', 'boost_pct', 'battery_start_mj', 'battery_end_mj',
     'fuel_used_kg', 'tyre_wear_added_pct', 'compound', 'tyre_age_laps', 'samples',
     ...LAP_EXTRA_HEADER,
+    ...WHEEL_HEADER,
     ...SETUP_HEADER,
   ];
   const ms = (v: number | null | undefined) => (v === null || v === undefined ? null : Math.round(v));
@@ -88,6 +105,7 @@ export function sessionExport(snap: Snapshot, store: LapView, now = new Date()):
       st.deployedJ / 1e6, st.harvestedJ / 1e6, (st.harvestedJ - st.deployedJ) / 1e6, st.boostPct, st.ersStartJ / 1e6, st.ersEndJ / 1e6,
       st.fuelUsedKg, st.wearDeltaPct, COMPOUNDS[st.compound] ?? st.compound, st.tyreAge, l.samples.length,
       ...lapExtra(l),
+      ...wheelCells(l.wheels),
       ...setupCells(l.setup),
     ];
   });
@@ -152,6 +170,11 @@ laps.csv         One row per lap. group = yours / driver best. kind = timed (cle
                  safety_car: safety car / VSC / formation lap during the lap.
                  warnings, track_limit_warnings: warnings given during the lap.
                  flashback: a flashback rewound into the lap.
+                 Per wheel (rl, rr, fl, fr; your laps only, from the full-rate frames):
+                 tyre surface / inner (carcass) temperature average and peak, average
+                 pressure, peak brake temperature, highest wheelspin and deepest lock
+                 (slip ratio %), share of the lap beyond 10 % slip; lowest front and
+                 rear ride height; share of the lap with a wheel on a kerb / off track.
                  setup_*: your setup at the end of that lap (empty for other drivers).
 samples.csv      Every sample of every lap above, about one every 4 m.
                  throttle/brake 0..1, steer -1 (left) .. +1 (right), g_lon < 0 = braking,
