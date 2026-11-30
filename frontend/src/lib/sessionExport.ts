@@ -1,6 +1,6 @@
 // Everything the dashboard knows about the current session, as a ZIP of CSV files:
 // session facts, one row per lap, every sample, speed traps and tyre sets.
-import type { CarHistory, SessionField, SetupInfo, Snapshot, TyreStint } from '../api/types.ts';
+import type { CarHistory, ClassificationRow, SessionField, SetupInfo, Snapshot, TyreStint } from '../api/types.ts';
 import type { Lap, LapWheelStats } from '../laps/lapMath.ts';
 import type { LapView } from '../laps/lapView.ts';
 import { LAP_EXTRA_HEADER, SAMPLE_EXTRA_HEADER, lapExtra, sampleExtra, toCsv, type Cell } from './csv.ts';
@@ -92,6 +92,31 @@ function stintsCsv(history: CarHistory[]): string {
     });
   }
   return toCsv(['driver', 'team', 'car_idx', 'is_player', 'stint', 'compound', 'actual_compound', 'start_lap', 'end_lap', 'laps', 'running'], rows);
+}
+
+const COMPOUND_LETTERS: Record<number, string> = { 16: 'S', 17: 'M', 18: 'H', 7: 'I', 8: 'W' };
+const RESULT_STATUS = ['invalid', 'inactive', 'active', 'finished', 'did not finish', 'disqualified', 'not classified', 'retired'];
+const RESULT_REASON = ['invalid', 'retired', 'finished', 'terminal damage', 'inactive', 'not enough laps completed', 'black flagged',
+  'red flagged', 'mechanical failure', 'session skipped', 'session simulated'];
+
+/** The final result, with each car's stints as e.g. "M 1-14, H 15-30". */
+function classificationCsv(rows: ClassificationRow[]): string {
+  return toCsv([
+    'position', 'driver', 'team', 'car_idx', 'is_player', 'laps', 'grid', 'positions_gained', 'points', 'pit_stops',
+    'result', 'reason', 'best_lap_ms', 'race_time_s', 'penalties_s', 'penalties', 'race_time_with_penalties_s', 'stints',
+  ], rows.map((r) => {
+    let start = 1;
+    const stints = r.stints.map((st) => {
+      const text = `${COMPOUND_LETTERS[st.visualCompound] ?? st.visualCompound} ${start}-${st.endLap ?? ''}`;
+      if (st.endLap !== null) start = st.endLap + 1;
+      return text;
+    }).join(', ');
+    return [
+      r.position, r.driver, r.teamId >= 0 ? team(r.teamId).name : '', r.carIdx, r.isPlayer, r.laps, r.grid || null, r.grid ? r.grid - r.position : null,
+      r.points, r.pitStops, RESULT_STATUS[r.resultStatus] ?? r.resultStatus, RESULT_REASON[r.resultReason] ?? r.resultReason,
+      r.bestLapMs || null, r.totalRaceTimeS || null, r.penaltiesS, r.penalties, r.totalRaceTimeS ? r.totalRaceTimeS + r.penaltiesS : null, stints,
+    ];
+  }));
 }
 
 interface Owned { lap: Lap; group: 'yours' | 'driver best'; driver: string; team: string; label: string }
@@ -230,6 +255,7 @@ export function sessionExport(snap: Snapshot, store: LapView, now = new Date(), 
     files.push({ name: 'field_laps.csv', text: fieldLapsCsv(field.history) });
     files.push({ name: 'tyre_stints.csv', text: stintsCsv(field.history) });
   }
+  if (field?.classification.length) files.push({ name: 'classification.csv', text: classificationCsv(field.classification) });
   if (p?.tyreSets) {
     files.push({
       name: 'tyre_sets.csv',
@@ -305,6 +331,10 @@ field_laps.csv   Every lap of every car this session as the game timed it (not j
 tyre_stints.csv  Every car's strategy: one row per tyre stint with compound, first and
                  last lap and length (running = still on that set; end_lap is then the
                  last completed lap).
+classification.csv
+                 The final result once the session has ended: position, laps, grid and
+                 places gained, points, pit stops, result and reason, best lap, race
+                 time (s, without and with penalties) and the stints, e.g. "M 1-14, H 15-30".
 tyre_sets.csv    Your tyre sets for the weekend (when the game sent them):
                  wear, laps left, lap time against the fitted set.
 

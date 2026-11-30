@@ -48,7 +48,13 @@ function fixture() {
       { carIdx: 3, driver: 'NORRIS', teamId: 484, isPlayer: false, bestLap: 1, laps: [hl(1, 82_200), hl(2, 82_900, false)],
         stints: [{ endLap: null, actualCompound: 16, visualCompound: 16 }] },
     ],
-    classification: [],
+    classification: [
+      { carIdx: 3, driver: 'NORRIS', teamId: 484, isPlayer: false, position: 1, laps: 30, grid: 2, points: 25, pitStops: 1, resultStatus: 3, resultReason: 2,
+        bestLapMs: 82_200, totalRaceTimeS: 2_501.25, penaltiesS: 5, penalties: 1,
+        stints: [{ endLap: 14, actualCompound: 17, visualCompound: 17 }, { endLap: 30, actualCompound: 18, visualCompound: 18 }] },
+      { carIdx: 0, driver: 'VERSTAPPEN', teamId: 478, isPlayer: true, position: 2, laps: 30, grid: 1, points: 18, pitStops: 1, resultStatus: 3, resultReason: 2,
+        bestLapMs: 82_700, totalRaceTimeS: 2_507.5, penaltiesS: 0, penalties: 0, stints: [] },
+    ],
     events: [],
   };
   return { snap, store, field };
@@ -69,7 +75,7 @@ describe('sessionExport', () => {
   });
 
   it('contains the session, laps, samples and speed traps with a README', () => {
-    expect(Object.keys(files)).toEqual(['README.txt', 'session.csv', 'laps.csv', 'samples.csv', 'speed_traps.csv', 'energy_segments.csv', 'lift_and_coast.csv', 'ers_actions.csv', 'field_laps.csv', 'tyre_stints.csv']);
+    expect(Object.keys(files)).toEqual(['README.txt', 'session.csv', 'laps.csv', 'samples.csv', 'speed_traps.csv', 'energy_segments.csv', 'lift_and_coast.csv', 'ers_actions.csv', 'field_laps.csv', 'tyre_stints.csv', 'classification.csv']);
   });
 
   it('writes the session facts and the current setup', () => {
@@ -142,6 +148,13 @@ describe('sessionExport', () => {
       ['VERSTAPPEN', '2', 'hard', '3', '3', '1', 'true'],
       ['NORRIS', '1', 'soft', '1', '2', '2', 'true'],
     ]);
+  });
+
+  it('writes the final classification with each car\'s stints', () => {
+    const [first, second] = rows(files['classification.csv'].replace('"M 1-14, H 15-30"', 'M 1-14; H 15-30'));
+    expect(first).toMatchObject({ position: '1', driver: 'NORRIS', positions_gained: '1', result: 'finished', race_time_s: '2501.25',
+      race_time_with_penalties_s: '2506.25', stints: 'M 1-14; H 15-30' });
+    expect(second).toMatchObject({ driver: 'VERSTAPPEN', is_player: 'true', positions_gained: '-1', points: '18' });
   });
 
   it('leaves out the field files without the server\'s field data', () => {
