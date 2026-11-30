@@ -44,6 +44,11 @@ public sealed record EnergySegment(
 /// <param name="IntoBraking">The coasting ended on the brakes (lift before a braking point), not back on the throttle.</param>
 public sealed record CoastZone(double FromM, double ToM, double Ms, double EntryKmh, double ExitKmh, double HarvestedJ, bool IntoBraking);
 
+/// <summary>A change of ERS deployment: Boost or overtake mode switched on or off, or a new deploy mode.</summary>
+/// <param name="What">"boost on", "boost off", "overtake on", "overtake off" or "mode none/medium/hotlap".</param>
+/// <param name="ErsJ">Battery charge at that moment, J.</param>
+public sealed record ErsAction(double D, double T, string What, double ErsJ);
+
 /// <summary>Summaries that need your full-rate frames.</summary>
 public static class LapDetail
 {
@@ -191,6 +196,27 @@ public static class LapDetail
             start = -1;
         }
         return zones;
+    }
+
+    private static readonly string[] ModeNames = ["none", "medium", "hotlap", "boost"];
+
+    /// <summary>Every switch of Boost, overtake mode or deploy mode during the lap, to the frame.</summary>
+    public static IReadOnlyList<ErsAction> ErsActions(IReadOnlyList<FrameSample> frames)
+    {
+        var actions = new List<ErsAction>();
+        for (var i = 1; i < frames.Count; i++)
+        {
+            FrameSample p = frames[i - 1], f = frames[i];
+            ErsAction At(string what) => new(Round(f.D, 1), Math.Round(f.T), what, Math.Round(f.Ers));
+            if (f.ErsMode != p.ErsMode)
+            {
+                if (f.ErsMode == 3) actions.Add(At("boost on"));
+                else if (p.ErsMode == 3) actions.Add(At("boost off"));
+                if (f.ErsMode != 3) actions.Add(At($"mode {(f.ErsMode < ModeNames.Length ? ModeNames[f.ErsMode] : f.ErsMode.ToString(System.Globalization.CultureInfo.InvariantCulture))}"));
+            }
+            if (f.Overtake != p.Overtake) actions.Add(At(f.Overtake ? "overtake on" : "overtake off"));
+        }
+        return actions;
     }
 
     private static double Round(double value, int digits) => Math.Round(value, digits, MidpointRounding.AwayFromZero);

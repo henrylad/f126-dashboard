@@ -179,6 +179,7 @@ internal sealed class LapArchive(MiniSectorTimer minis)
             Wheels = LapDetail.Wheels(r.Detail),
             Energy = LapDetail.Energy(r.Detail, session.TrackLength),
             Coasts = r.Detail.Count > 1 ? LapDetail.Coasts(r.Detail) : null,
+            ErsActions = r.Detail.Count > 1 ? LapDetail.ErsActions(r.Detail) : null,
         };
 
         if (kind == LapKind.Timed && lap.TimeMs > 0 && (r.Best is null || lap.TimeMs < r.Best.TimeMs))

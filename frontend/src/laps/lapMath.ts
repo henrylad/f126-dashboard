@@ -96,6 +96,17 @@ export interface Lap {
   energy?: EnergySegment[] | null;
   /** Every lift-and-coast stretch; only your laps recorded by frame. */
   coasts?: CoastZone[] | null;
+  /** Where Boost and overtake mode were switched; only your laps recorded by frame. */
+  ersActions?: ErsAction[] | null;
+}
+
+export interface ErsAction {
+  d: number;
+  t: number;
+  /** "boost on" | "boost off" | "overtake on" | "overtake off" | "mode none/medium/hotlap" */
+  what: string;
+  /** Battery charge at that moment, J. */
+  ersJ: number;
 }
 
 /** Off the throttle and not yet braking. */

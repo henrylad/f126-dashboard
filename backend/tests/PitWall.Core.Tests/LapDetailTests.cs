@@ -100,4 +100,23 @@ public class LapDetailTests
         Assert.Equal(40_000, zone.HarvestedJ);
         Assert.True(zone.IntoBraking);
     }
+
+    [Fact]
+    public void Lists_where_boost_and_overtake_mode_were_switched()
+    {
+        var frames = Frames((d, f) => f with
+        {
+            ErsMode = (byte)(d is >= 200 and < 500 ? 3 : 1),
+            Overtake = d is >= 250 and < 300,
+            Ers = 3e6f - d * 1000,
+        });
+
+        var actions = LapDetail.ErsActions(frames);
+
+        Assert.Equal(
+            [(200, "boost on"), (250, "overtake on"), (300, "overtake off"), (500, "boost off"), (500, "mode medium")],
+            actions.Select(a => (a.D, a.What)));
+        Assert.Equal(2_800_000, actions[0].ErsJ);
+        Assert.Equal(4000, actions[0].T);
+    }
 }

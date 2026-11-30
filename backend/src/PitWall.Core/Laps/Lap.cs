@@ -112,6 +112,8 @@ public sealed record Lap
     public IReadOnlyList<EnergySegment>? Energy { get; init; }
     /// <summary>Every lift-and-coast stretch; your laps recorded by frame only.</summary>
     public IReadOnlyList<CoastZone>? Coasts { get; init; }
+    /// <summary>Where Boost and overtake mode were switched on and off; your laps recorded by frame only.</summary>
+    public IReadOnlyList<ErsAction>? ErsActions { get; init; }
 }
 
 /// <summary>Where a lap from an earlier session came from.</summary>
