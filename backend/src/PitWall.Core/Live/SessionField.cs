@@ -13,4 +13,6 @@ public sealed record SessionField(
 {
     /// <summary>Every car's damage as it happened.</summary>
     public IReadOnlyList<DamageEvent> Damage { get; init; } = [];
+    /// <summary>Every car's pit stops.</summary>
+    public IReadOnlyList<PitStop> PitStops { get; init; } = [];
 }

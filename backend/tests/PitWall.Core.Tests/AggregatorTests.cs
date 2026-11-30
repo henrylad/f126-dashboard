@@ -130,6 +130,39 @@ public class AggregatorTests
     }
 
     [Fact]
+    public void Logs_a_pit_stop_with_its_times_and_tyres()
+    {
+        var state = new TelemetryAggregator(TelemetrySource.Udp, TimeProvider.System);
+        void Status(byte compound, byte age)
+        {
+            var p = new CarStatusPacket { Header = Header(PacketId.CarStatus) };
+            p.Cars[2].VisualTyreCompound = compound;
+            p.Cars[2].TyresAgeLaps = age;
+            state.Ingest(PacketCodec.Encode(p));
+        }
+        void Lap(uint frame, bool inLane, ushort laneMs = 0, ushort stopMs = 0)
+        {
+            var p = new LapDataPacket { Header = Header(PacketId.LapData, frame) };
+            p.Cars[2] = new LapData { CarPosition = 3, ResultStatus = 2, CurrentLapNum = 15, PitLaneTimerActive = inLane, PitLaneTimeInLaneInMs = laneMs, PitStopTimerInMs = stopMs };
+            state.Ingest(PacketCodec.Encode(p));
+        }
+
+        Status(17, 14);
+        Lap(1, inLane: false);
+        Lap(60, inLane: true, 500);
+        Lap(600, inLane: true, 9_000, 2_350);  // stopped in the box
+        Status(18, 0);                           // new hards
+        Lap(1200, inLane: true, 21_400, 2_350);
+        Lap(1230, inLane: false);                // pit exit
+
+        var stop = Assert.Single(state.Field().PitStops);
+        Assert.Equal((2, 15, 21_400, 2_350), (stop.CarIdx, stop.Lap, stop.LaneMs, stop.StationaryMs));
+        Assert.Equal((17, 18, 14), (stop.CompoundBefore, stop.CompoundAfter, stop.TyreAgeBefore));
+        Assert.Equal(1, stop.T, 2);
+        Assert.False(stop.ServedPenalty);
+    }
+
+    [Fact]
     public void Has_no_classification_before_the_session_ends() =>
         Assert.Empty(new TelemetryAggregator(TelemetrySource.Udp, TimeProvider.System).Classification());
 }

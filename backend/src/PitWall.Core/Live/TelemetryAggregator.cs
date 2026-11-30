@@ -19,6 +19,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     private readonly EventFeed _feed = new();
     private readonly EventLog _log = new();
     private readonly DamageLog _damageLog = new();
+    private readonly PitStopLog _pitStops = new();
     private readonly int[] _bestLapMs = new int[PacketFormat.MaxCars];
     private readonly SessionHistoryPacket?[] _history = new SessionHistoryPacket?[PacketFormat.MaxCars];
     private readonly Queue<long> _packetTimes = new();
@@ -56,6 +57,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         new(_sessionUid.ToString(CultureInfo.InvariantCulture), SessionHistory(), Classification(), [.. _log.Events])
         {
             Damage = [.. _damageLog.Events],
+            PitStops = [.. _pitStops.Stops],
         };
 
     /// <summary>
@@ -100,7 +102,10 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
             case SessionPacket p: _session = p; break;
             case ParticipantsPacket p: _participants = p; break;
             case MotionPacket p: _motion = p; break;
-            case LapDataPacket p: _lap = p; break;
+            case LapDataPacket p:
+                _lap = p;
+                _pitStops.Add(header.SessionTime, p, TyresOf);
+                break;
             case CarTelemetryPacket p: _telemetry = p; break;
             case CarStatusPacket p: _status = p; break;
             case CarDamagePacket p:
@@ -258,6 +263,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         _feed.Clear();
         _log.Clear();
         _damageLog.Clear();
+        _pitStops.Clear();
     }
 
     private void OnSessionHistory(in SessionHistoryPacket p)
@@ -341,6 +347,9 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         var name = idx < PacketFormat.MaxCars && _participants is { } p ? p.Cars[idx].Name.ToString() : "";
         return name.Length > 0 ? name : $"Car {idx + 1}";
     }
+
+    private (int Compound, int Age) TyresOf(int idx) =>
+        idx < PacketFormat.MaxCars && _status is { } st ? (st.Cars[idx].VisualTyreCompound, st.Cars[idx].TyresAgeLaps) : (0, 0);
 
     private CarPlace? PlaceOf(int idx)
     {
