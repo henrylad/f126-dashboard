@@ -1,5 +1,5 @@
 // Archived laps as the server sends them, and the maths the charts need on them.
-import type { SetupInfo } from '../api/types.ts';
+import type { SetupInfo, Wheels } from '../api/types.ts';
 
 export interface Sample {
   d: number; // lap distance, metres
@@ -90,6 +90,32 @@ export interface Lap {
   saved?: { savedAt: string; sessionType: number } | null;
   /** Your setup at the end of the lap; null for other drivers. */
   setup?: SetupInfo | null;
+  /** Per-wheel summary from the full-rate frames; only your laps recorded by frame. */
+  wheels?: LapWheelStats | null;
+}
+
+/** Per wheel, ordered [RL, RR, FL, FR]. */
+export interface LapWheelStats {
+  /** Tyre surface and carcass temperature, °C. */
+  surfaceAvg: Wheels<number>;
+  surfaceMax: Wheels<number>;
+  innerAvg: Wheels<number>;
+  innerMax: Wheels<number>;
+  /** PSI */
+  pressureAvg: Wheels<number>;
+  /** Brake temperature, °C. */
+  brakeMax: Wheels<number>;
+  /** Highest wheelspin and deepest lock, positive slip ratios in %. */
+  spinMax: Wheels<number>;
+  lockMax: Wheels<number>;
+  /** Share of the lap beyond 10 % slip, %. */
+  slipPct: Wheels<number>;
+  /** Lowest ride height, mm. */
+  rideFrontMin: number | null;
+  rideRearMin: number | null;
+  /** Share of the lap with a wheel on a kerb / off the track, %. */
+  kerbPct: number;
+  offTrackPct: number;
 }
 
 /** Short date of a lap from an earlier session, e.g. "24 Nov". */

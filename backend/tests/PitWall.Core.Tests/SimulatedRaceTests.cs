@@ -159,6 +159,22 @@ public class SimulatedRaceTests
     }
 
     [Fact]
+    public void Player_laps_summarise_every_wheel()
+    {
+        var (_, laps) = Run(seconds: 200);
+        var wheels = laps.PlayerBestLap!.Wheels;
+
+        Assert.NotNull(wheels);
+        Assert.Equal(4, wheels.SurfaceAvg.Count);
+        Assert.All(wheels.SurfaceAvg, t => Assert.InRange(t, 60, 130));
+        Assert.All(wheels.BrakeMax, t => Assert.True(t > 300));
+        Assert.All(wheels.PressureAvg, p => Assert.InRange(p, 18, 30));
+        Assert.True(wheels.LockMax.Max() > 1);
+        Assert.True(wheels.RideFrontMin > 0);
+        Assert.Null(laps.DriverBests()[0].Wheels);
+    }
+
+    [Fact]
     public void Player_laps_keep_their_setup_and_the_speed_trap_lands_on_its_lap()
     {
         var (state, laps) = Run(seconds: 200);

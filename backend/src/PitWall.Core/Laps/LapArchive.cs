@@ -173,7 +173,11 @@ internal sealed class LapArchive(MiniSectorTimer minis)
             Warnings = r.WarningsStart is { } w ? Math.Max(0, car.TotalWarnings - w.All) : null,
             TrackLimitWarnings = r.WarningsStart is { } w2 ? Math.Max(0, car.CornerCuttingWarnings - w2.TrackLimits) : null,
             Flashback = f.Flashback,
-        }) with { Setup = car.IsPlayer ? r.Setup : null };
+        }) with
+        {
+            Setup = car.IsPlayer ? r.Setup : null,
+            Wheels = LapDetail.Wheels(r.Detail),
+        };
 
         if (kind == LapKind.Timed && lap.TimeMs > 0 && (r.Best is null || lap.TimeMs < r.Best.TimeMs))
         {

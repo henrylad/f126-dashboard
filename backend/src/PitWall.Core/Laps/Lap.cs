@@ -106,6 +106,8 @@ public sealed record Lap
     public SavedLapInfo? Saved { get; init; }
     /// <summary>The player's car setup at the end of the lap; null for other cars or before the game sent one.</summary>
     public Live.SetupInfo? Setup { get; init; }
+    /// <summary>Per-wheel summary from the full-rate frames; your laps recorded by frame only.</summary>
+    public LapWheelStats? Wheels { get; init; }
 }
 
 /// <summary>Where a lap from an earlier session came from.</summary>
