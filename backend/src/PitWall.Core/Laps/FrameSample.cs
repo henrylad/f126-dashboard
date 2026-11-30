@@ -1,0 +1,88 @@
+namespace PitWall.Core.Laps;
+
+/// <summary>One value per wheel.</summary>
+public readonly record struct Wheel4(float RL, float RR, float FL, float FR)
+{
+    public static Wheel4 From(ReadOnlySpan<float> v) => new(v[0], v[1], v[2], v[3]);
+
+    public static Wheel4 From(ReadOnlySpan<byte> v) => new(v[0], v[1], v[2], v[3]);
+
+    public static Wheel4 From(ReadOnlySpan<ushort> v) => new(v[0], v[1], v[2], v[3]);
+
+    public float Front => (FL + FR) / 2;
+    public float Rear => (RL + RR) / 2;
+
+    /// <summary>In the packets' order: RL, RR, FL, FR.</summary>
+    public float this[int i] => i switch { 0 => RL, 1 => RR, 2 => FL, 3 => FR, _ => throw new ArgumentOutOfRangeException(nameof(i)) };
+}
+
+/// <summary>
+/// Everything about the player's car in one game frame (up to 60 a second, as set in
+/// the game's UDP rate). Kept unthinned for the player's laps and exported; the
+/// dashboard itself uses the lighter <see cref="Sample"/> trace. Floats keep a lap
+/// of 60 Hz frames near 1 MB.
+/// </summary>
+public readonly record struct FrameSample
+{
+    /// <summary>Session time, s.</summary>
+    public float SessionTime { get; init; }
+    /// <summary>Lap distance, m.</summary>
+    public float D { get; init; }
+    /// <summary>Lap time, ms.</summary>
+    public float T { get; init; }
+    public float Speed { get; init; }
+    public float Throttle { get; init; }
+    public float Brake { get; init; }
+    public float Steer { get; init; }
+    public byte Clutch { get; init; }
+    public sbyte Gear { get; init; }
+    public ushort Rpm { get; init; }
+    public float GLat { get; init; }
+    public float GLon { get; init; }
+    public float GVert { get; init; }
+    public float X { get; init; }
+    public float Y { get; init; }
+    public float Z { get; init; }
+
+    // Traffic
+    public byte Pos { get; init; }
+    public int GapMs { get; init; }
+    /// <summary>NaN when no car is ahead on track.</summary>
+    public float AheadM { get; init; }
+
+    // Energy
+    /// <summary>ERS store, J.</summary>
+    public float Ers { get; init; }
+    public byte ErsMode { get; init; }
+    /// <summary>Energy deployed and harvested (MGU-K + MGU-H) so far this lap, J, as the game counts it.</summary>
+    public float DeployedLapJ { get; init; }
+    public float HarvestedLapJ { get; init; }
+    public float IceKw { get; init; }
+    /// <summary>MGU-K power, kW; negative while harvesting.</summary>
+    public float MgukKw { get; init; }
+    public bool Overtake { get; init; }
+    public byte Aero { get; init; }
+
+    // Per wheel
+    /// <summary>Slip ratio, %; positive = wheelspin, negative = locking.</summary>
+    public Wheel4 Slip { get; init; }
+    /// <summary>Slip angle, degrees.</summary>
+    public Wheel4 SlipAngle { get; init; }
+    /// <summary>Tyre surface and carcass (inner) temperature, °C.</summary>
+    public Wheel4 TyreSurface { get; init; }
+    public Wheel4 TyreInner { get; init; }
+    /// <summary>PSI.</summary>
+    public Wheel4 TyrePressure { get; init; }
+    /// <summary>°C.</summary>
+    public Wheel4 BrakeTemp { get; init; }
+    /// <summary>Suspension position as the game reports it (millimetres of travel).</summary>
+    public Wheel4 Suspension { get; init; }
+    /// <summary>Vertical load, N.</summary>
+    public Wheel4 Load { get; init; }
+    /// <summary>Surface under each wheel (0 tarmac, 1 rumble strip, 7 grass, ...).</summary>
+    public Wheel4 Surface { get; init; }
+
+    /// <summary>Front and rear plank height above the road, mm.</summary>
+    public float RideFront { get; init; }
+    public float RideRear { get; init; }
+}

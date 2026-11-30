@@ -64,6 +64,23 @@ public class SimulatedRaceTests
     }
 
     [Fact]
+    public void Player_frame_has_the_car_and_every_wheel()
+    {
+        var frame = Run(seconds: 5).State.PlayerFrame();
+
+        Assert.NotNull(frame);
+        Assert.True(frame.Car.IsPlayer);
+        Assert.Equal(55, frame.Setup?.BrakeBias);
+        var d = frame.Detail;
+        Assert.Equal((float)frame.Car.LapDistance, d.D);
+        Assert.True(d.Speed > 100);
+        Assert.True(d.Load.FL > 0 && d.Load.RR > 0);
+        Assert.True(d.RideFront > 4);
+        Assert.True(d.BrakeTemp.RL > 0);
+        Assert.True(d.HarvestedLapJ >= 0);
+    }
+
+    [Fact]
     public void Player_detail_carries_chassis_setup_and_lap_data()
     {
         var player = Run(seconds: 5).State.Snapshot().Player;

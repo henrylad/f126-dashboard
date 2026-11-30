@@ -331,5 +331,8 @@ public sealed record TyreSetInfo(
     int ActualCompound, int VisualCompound, int Wear, bool Available, int RecommendedSession,
     int LifeSpan, int UsableLife, int LapDeltaMs, bool Fitted);
 
+/// <summary>The player's car in one game frame: what the lap tracker needs to record it at full rate.</summary>
+public sealed record PlayerFrame(SessionInfo Session, CarRow Car, SetupInfo? Setup, Laps.FrameSample Detail);
+
 /// <param name="T">Session time in seconds.</param>
 public sealed record FeedEvent(double T, string Code, string Text);

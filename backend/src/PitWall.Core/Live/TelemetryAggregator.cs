@@ -103,6 +103,76 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         };
     }
 
+    /// <summary>
+    /// The player's car as of the latest packets: its row (with the field around it),
+    /// the session and setup, and the full per-wheel detail. Null until the session,
+    /// lap data and telemetry have arrived.
+    /// </summary>
+    public PlayerFrame? PlayerFrame()
+    {
+        if (_header is not { } header || BuildSessionInfo() is not { } session || _telemetry is not { } telemetry) return null;
+        var i = header.PlayerCarIndex;
+        if (i >= PacketFormat.MaxCars || BuildCarRows().FirstOrDefault(r => r.IsPlayer) is not { } car) return null;
+
+        ref readonly var tel = ref telemetry.Cars[i];
+        var st = _status?.Cars[i] ?? default;
+        var t2 = _telemetry2?.Cars[i] ?? default;
+        var motion = _motion?.Cars[i] ?? default;
+        var mx = _motionEx;
+        var detail = new Laps.FrameSample
+        {
+            SessionTime = header.SessionTime,
+            D = (float)car.LapDistance,
+            T = (float)car.CurrentLapMs,
+            Speed = tel.Speed,
+            Throttle = tel.Throttle,
+            Brake = tel.Brake,
+            Steer = tel.Steer,
+            Clutch = tel.Clutch,
+            Gear = tel.Gear,
+            Rpm = tel.EngineRpm,
+            GLat = motion.GForceLateral / PacketFormat.GForceScale,
+            GLon = motion.GForceLongitudinal / PacketFormat.GForceScale,
+            GVert = motion.GForceVertical / PacketFormat.GForceScale,
+            X = motion.WorldPositionX,
+            Y = motion.WorldPositionY,
+            Z = motion.WorldPositionZ,
+            Pos = (byte)car.Position,
+            GapMs = car.IntervalMs,
+            AheadM = car.AheadM is { } a ? (float)a : float.NaN,
+            Ers = st.ErsStoreEnergy,
+            ErsMode = st.ErsDeployMode,
+            DeployedLapJ = st.ErsDeployedThisLap,
+            HarvestedLapJ = st.ErsHarvestedThisLapMguk + st.ErsHarvestedThisLapMguh,
+            IceKw = st.EnginePowerIce / 1000,
+            MgukKw = st.EnginePowerMguk / 1000,
+            Overtake = t2.OvertakeActive,
+            Aero = t2.ActiveAeroMode,
+            TyreSurface = Laps.Wheel4.From(tel.TyresSurfaceTemperature),
+            TyreInner = Laps.Wheel4.From(tel.TyresInnerTemperature),
+            TyrePressure = Laps.Wheel4.From(tel.TyresPressure),
+            BrakeTemp = Laps.Wheel4.From(tel.BrakesTemperature),
+            Surface = Laps.Wheel4.From(tel.SurfaceType),
+        };
+        if (mx is { } m)
+        {
+            var slip = Laps.Wheel4.From(m.WheelSlipRatio);
+            var angle = Laps.Wheel4.From(m.WheelSlipAngle);
+            detail = detail with
+            {
+                Slip = new(slip.RL * 100, slip.RR * 100, slip.FL * 100, slip.FR * 100),
+                SlipAngle = new(Deg(angle.RL), Deg(angle.RR), Deg(angle.FL), Deg(angle.FR)),
+                Suspension = Laps.Wheel4.From(m.SuspensionPosition),
+                Load = Laps.Wheel4.From(m.WheelVertForce),
+                RideFront = m.FrontAeroHeight * 1000,
+                RideRear = m.RearAeroHeight * 1000,
+            };
+        }
+        return new PlayerFrame(session, car, _setups is { } su ? BuildSetup(su.Cars[i], su.NextFrontWingValue) : null, detail);
+
+        static float Deg(float rad) => rad * (180 / MathF.PI);
+    }
+
     private long NowMs() => time.GetUtcNow().ToUnixTimeMilliseconds();
 
     private void Reset(ulong uid)
