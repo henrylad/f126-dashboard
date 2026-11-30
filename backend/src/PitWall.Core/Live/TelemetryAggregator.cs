@@ -183,18 +183,18 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         var rows = BuildCarRows();
         if (rows.Count == 0) return null;
         var i = header.PlayerCarIndex;
-        var setup = i < PacketFormat.MaxCars && _setups is { } su ? BuildSetup(su.Cars[i], su.NextFrontWingValue) : null;
+        var setup = i < PacketFormat.MaxCars && _setups.HasValue ? BuildSetup(In(in _setups).Cars[i], In(in _setups).NextFrontWingValue) : null;
         return new GameFrame(session, [.. rows.Select(r => new CarFrame(r, BuildDetail(header, r)))], setup);
     }
 
     private Laps.FrameSample BuildDetail(PacketHeader header, CarRow car)
     {
         var i = car.Idx;
-        var tel = _telemetry?.Cars[i] ?? default;
-        var st = _status?.Cars[i] ?? default;
-        var t2 = _telemetry2?.Cars[i] ?? default;
-        var motion = _motion?.Cars[i] ?? default;
-        var mx = car.IsPlayer ? _motionEx : null;
+        // Absent packets read as all zeros.
+        ref readonly var tel = ref In(in _telemetry).Cars[i];
+        ref readonly var st = ref In(in _status).Cars[i];
+        ref readonly var t2 = ref In(in _telemetry2).Cars[i];
+        ref readonly var motion = ref In(in _motion).Cars[i];
         var detail = new Laps.FrameSample
         {
             SessionTime = header.SessionTime,
@@ -236,8 +236,9 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
             BrakeTemp = Laps.Wheel4.From(tel.BrakesTemperature),
             Surface = Laps.Wheel4.From(tel.SurfaceType),
         };
-        if (mx is { } m)
+        if (car.IsPlayer && _motionEx.HasValue)
         {
+            ref readonly var m = ref In(in _motionEx);
             var slip = Laps.Wheel4.From(m.WheelSlipRatio);
             var angle = Laps.Wheel4.From(m.WheelSlipAngle);
             detail = detail with
@@ -316,7 +317,8 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         var result = new List<CarHistory>();
         for (var i = 0; i < PacketFormat.MaxCars; i++)
         {
-            if (_history[i] is not { } h) continue;
+            if (!_history[i].HasValue) continue;
+            ref readonly var h = ref In(in _history[i]);
             var laps = new List<HistoryLap>(h.NumLaps);
             for (var k = 0; k < Math.Min((int)h.NumLaps, 100); k++)
             {
@@ -336,7 +338,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
                 var st = h.TyreStints[k];
                 stints.Add(new TyreStint(st.EndLap == 255 ? null : st.EndLap, st.TyreActualCompound, st.TyreVisualCompound));
             }
-            result.Add(new CarHistory(i, DriverName(i), _participants?.Cars[i].TeamId ?? -1, i == playerIdx, h.BestLapTimeLapNum, laps, stints));
+            result.Add(new CarHistory(i, DriverName(i), TeamOf(i), i == playerIdx, h.BestLapTimeLapNum, laps, stints));
         }
         return result;
     }
@@ -344,12 +346,13 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     /// <summary>The final result in finishing order; empty until the session has ended.</summary>
     public IReadOnlyList<ClassificationRow> Classification()
     {
-        if (_classification is not { } c) return [];
+        if (!_classification.HasValue) return [];
+        ref readonly var c = ref In(in _classification);
         var playerIdx = _header?.PlayerCarIndex ?? 255;
         var rows = new List<ClassificationRow>(c.NumCars);
         for (var i = 0; i < Math.Min((int)c.NumCars, PacketFormat.MaxCars); i++)
         {
-            var r = c.Cars[i];
+            ref readonly var r = ref c.Cars[i];
             if (r.Position == 0) continue;
             var stints = new List<TyreStint>(r.NumTyreStints);
             for (var k = 0; k < Math.Min((int)r.NumTyreStints, 8); k++)
@@ -358,7 +361,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
             {
                 CarIdx = i,
                 Driver = DriverName(i),
-                TeamId = _participants?.Cars[i].TeamId ?? -1,
+                TeamId = TeamOf(i),
                 IsPlayer = i == playerIdx,
                 Position = r.Position,
                 Laps = r.NumLaps,
@@ -380,9 +383,12 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     /// <summary>A car's driver name from the participants packet, or "Car n" before it arrived.</summary>
     public string DriverName(int idx)
     {
-        var name = idx < PacketFormat.MaxCars && _participants is { } p ? p.Cars[idx].Name.ToString() : "";
+        var name = idx < PacketFormat.MaxCars && _participants.HasValue ? In(in _participants).Cars[idx].Name.ToString() : "";
         return name.Length > 0 ? name : $"Car {idx + 1}";
     }
+
+    /// <summary>A car's team from the participants packet, or -1 before it arrived.</summary>
+    private int TeamOf(int idx) => idx < PacketFormat.MaxCars && _participants.HasValue ? In(in _participants).Cars[idx].TeamId : -1;
 
     private static SessionSettings BuildSettings(in SessionPacket s) => new()
     {
@@ -420,19 +426,25 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         RedFlagPeriods = s.NumRedFlagPeriods,
     };
 
-    private (int Compound, int Age) TyresOf(int idx) =>
-        idx < PacketFormat.MaxCars && _status is { } st ? (st.Cars[idx].VisualTyreCompound, st.Cars[idx].TyresAgeLaps) : (0, 0);
+    private (int Compound, int Age) TyresOf(int idx)
+    {
+        if (idx >= PacketFormat.MaxCars || !_status.HasValue) return (0, 0);
+        ref readonly var st = ref In(in _status).Cars[idx];
+        return (st.VisualTyreCompound, st.TyresAgeLaps);
+    }
 
     private CarPlace? PlaceOf(int idx)
     {
-        if (idx >= PacketFormat.MaxCars || _lap is not { } laps) return null;
-        ref readonly var l = ref laps.Cars[idx];
+        if (idx >= PacketFormat.MaxCars || !_lap.HasValue) return null;
+        ref readonly var l = ref In(in _lap).Cars[idx];
         return new CarPlace(l.CurrentLapNum, Math.Round(l.LapDistance, 1));
     }
 
     private SessionInfo? BuildSessionInfo()
     {
-        if (_session is not { } s) return null;
+        if (!_session.HasValue) return null;
+        ref readonly var s = ref In(in _session);
+        var sessionType = s.SessionType;
 
         return new SessionInfo
         {
@@ -457,7 +469,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
             PitWindowLatest = s.PitStopWindowLatestLap,
             RejoinPosition = s.PitStopRejoinPosition,
             Forecast = [.. Take<WeatherForecastSample, WeatherForecastSample>(s.WeatherForecastSamples, s.NumWeatherForecastSamples, f => f)
-                .Where(f => f.SessionType == s.SessionType)
+                .Where(f => f.SessionType == sessionType)
                 .Take(6)
                 .Select(f => new ForecastInfo(f.TimeOffset, f.Weather, f.RainPercentage, f.TrackTemperature))],
         };
@@ -475,9 +487,12 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
 
     private List<CarRow> BuildCarRows()
     {
-        if (_lap is not { } laps) return [];
+        if (!_lap.HasValue) return [];
+        ref readonly var laps = ref In(in _lap);
         var playerIdx = _header?.PlayerCarIndex ?? 0;
         var rows = new List<CarRow>(PacketFormat.MaxCars);
+        var hasDamage = _damage.HasValue;
+        var playerSlip = _motionEx.HasValue;
 
         for (var i = 0; i < PacketFormat.MaxCars; i++)
         {
@@ -485,20 +500,22 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
             // resultStatus 0 = invalid, 1 = inactive
             if (l.ResultStatus < 2 || l.CarPosition == 0) continue;
 
-            var participant = _participants?.Cars[i];
-            var status = _status?.Cars[i];
-            var motion = _motion?.Cars[i];
-            var tel2 = _telemetry2?.Cars[i];
-            var tel = _telemetry?.Cars[i];
-            var damage = _damage?.Cars[i];
+            // Packets that haven't arrived read as all zeros, which is also what every row defaults to.
+            ref readonly var participant = ref In(in _participants).Cars[i];
+            ref readonly var status = ref In(in _status).Cars[i];
+            ref readonly var motion = ref In(in _motion).Cars[i];
+            ref readonly var tel2 = ref In(in _telemetry2).Cars[i];
+            ref readonly var tel = ref In(in _telemetry).Cars[i];
+            ref readonly var damage = ref In(in _damage).Cars[i];
+            ref readonly var mx = ref In(in _motionEx);
 
             rows.Add(new CarRow
             {
                 Idx = i,
                 Position = l.CarPosition,
                 Name = DriverName(i),
-                RaceNumber = participant?.RaceNumber ?? 0,
-                TeamId = participant?.TeamId ?? -1,
+                RaceNumber = participant.RaceNumber,
+                TeamId = TeamOf(i),
                 IsPlayer = i == playerIdx,
                 Lap = l.CurrentLapNum,
                 LapDistance = l.LapDistance,
@@ -512,42 +529,42 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
                 PitStatus = l.PitStatus,
                 NumPitStops = l.NumPitStops,
                 PenaltiesSec = l.Penalties,
-                FiaFlag = status?.VehicleFiaFlags ?? 0,
+                FiaFlag = status.VehicleFiaFlags,
                 TotalWarnings = l.TotalWarnings,
                 CornerCuttingWarnings = l.CornerCuttingWarnings,
                 DriverStatus = l.DriverStatus,
                 ResultStatus = l.ResultStatus,
-                Compound = status?.VisualTyreCompound ?? 0,
-                TyreAge = status?.TyresAgeLaps ?? 0,
-                X = motion?.WorldPositionX ?? 0,
-                Y = motion?.WorldPositionY ?? 0,
-                Z = motion?.WorldPositionZ ?? 0,
-                AeroMode = tel2?.ActiveAeroMode ?? 0,
-                OvertakeActive = tel2?.OvertakeActive ?? false,
-                ErsPct = status is { } st ? Math.Min(100, st.ErsStoreEnergy / ErsMaxJ * 100) : 0,
-                Speed = tel?.Speed ?? 0,
-                Throttle = tel?.Throttle ?? 0,
-                Brake = tel?.Brake ?? 0,
-                Gear = tel?.Gear ?? 0,
-                ErsStoreJ = status?.ErsStoreEnergy ?? 0,
-                ErsDeployMode = status?.ErsDeployMode ?? 0,
-                FuelKg = status?.FuelInTank ?? 0,
-                TyreWearAvg = damage is { } d ? Average(d.TyresWear) : 0,
-                TyreWear = damage is { } dw ? ToDoubles(dw.TyresWear) : [],
-                TyreDamage = damage is { } dd ? ToInts(dd.TyresDamage) : [],
-                TyreBlisters = damage is { } db ? ToInts(db.TyreBlisters) : [],
-                Steer = tel?.Steer ?? 0,
-                Rpm = tel?.EngineRpm ?? 0,
-                GLat = motion is { } m ? m.GForceLateral / PacketFormat.GForceScale : 0,
-                GLon = motion is { } m2 ? m2.GForceLongitudinal / PacketFormat.GForceScale : 0,
+                Compound = status.VisualTyreCompound,
+                TyreAge = status.TyresAgeLaps,
+                X = motion.WorldPositionX,
+                Y = motion.WorldPositionY,
+                Z = motion.WorldPositionZ,
+                AeroMode = tel2.ActiveAeroMode,
+                OvertakeActive = tel2.OvertakeActive,
+                ErsPct = Math.Min(100, status.ErsStoreEnergy / ErsMaxJ * 100),
+                Speed = tel.Speed,
+                Throttle = tel.Throttle,
+                Brake = tel.Brake,
+                Gear = tel.Gear,
+                ErsStoreJ = status.ErsStoreEnergy,
+                ErsDeployMode = status.ErsDeployMode,
+                FuelKg = status.FuelInTank,
+                TyreWearAvg = hasDamage ? Average(damage.TyresWear) : 0,
+                TyreWear = hasDamage ? ToDoubles(damage.TyresWear) : [],
+                TyreDamage = hasDamage ? ToInts(damage.TyresDamage) : [],
+                TyreBlisters = hasDamage ? ToInts(damage.TyreBlisters) : [],
+                Steer = tel.Steer,
+                Rpm = tel.EngineRpm,
+                GLat = motion.GForceLateral / PacketFormat.GForceScale,
+                GLon = motion.GForceLongitudinal / PacketFormat.GForceScale,
                 // Wheel arrays are RL, RR, FL, FR.
-                SlipFront = i == playerIdx && _motionEx is { } mx ? (mx.WheelSlipRatio[2] + mx.WheelSlipRatio[3]) / 2 * 100 : null,
-                SlipRear = i == playerIdx && _motionEx is { } mx2 ? (mx2.WheelSlipRatio[0] + mx2.WheelSlipRatio[1]) / 2 * 100 : null,
+                SlipFront = i == playerIdx && playerSlip ? (mx.WheelSlipRatio[2] + mx.WheelSlipRatio[3]) / 2 * 100 : null,
+                SlipRear = i == playerIdx && playerSlip ? (mx.WheelSlipRatio[0] + mx.WheelSlipRatio[1]) / 2 * 100 : null,
                 SpeedTrapKmh = l.SpeedTrapFastestSpeed,
                 SpeedTrapLap = l.SpeedTrapFastestLap,
             });
         }
-        WithAhead(rows, _session?.TrackLength ?? 0);
+        WithAhead(rows, _session.HasValue ? In(in _session).TrackLength : 0);
         return [.. rows.OrderBy(r => r.Position)];
     }
 
@@ -582,15 +599,17 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     private PlayerDetail? BuildPlayerDetail()
     {
         if (_header is not { } header || header.PlayerCarIndex >= PacketFormat.MaxCars) return null;
-        if (_telemetry is not { } telemetry) return null;
+        if (!_telemetry.HasValue) return null;
+        ref readonly var telemetry = ref In(in _telemetry);
 
         var i = header.PlayerCarIndex;
         ref readonly var tel = ref telemetry.Cars[i];
-        var st = _status?.Cars[i] ?? default;
-        var dmg = _damage?.Cars[i] ?? default;
-        var t2 = _telemetry2?.Cars[i] ?? default;
-        var motion = _motion?.Cars[i];
-        var l = _lap?.Cars[i] ?? default;
+        // Packets that haven't arrived read as all zeros.
+        ref readonly var st = ref In(in _status).Cars[i];
+        ref readonly var dmg = ref In(in _damage).Cars[i];
+        ref readonly var t2 = ref In(in _telemetry2).Cars[i];
+        ref readonly var motion = ref In(in _motion).Cars[i];
+        ref readonly var l = ref In(in _lap).Cars[i];
 
         return new PlayerDetail
         {
@@ -671,12 +690,12 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
             OvertakeActivationDistance = t2.OvertakeActivationDistance,
             Regs2026 = t2.Regulations2026Applicable,
             WrongWay = t2.DrivingWrongWay,
-            GLat = motion is { } m ? m.GForceLateral / PacketFormat.GForceScale : 0,
-            GLon = motion is { } m2 ? m2.GForceLongitudinal / PacketFormat.GForceScale : 0,
-            GVert = motion is { } m3 ? m3.GForceVertical / PacketFormat.GForceScale : 0,
-            Yaw = motion?.Yaw ?? 0,
-            Pitch = motion?.Pitch ?? 0,
-            Roll = motion?.Roll ?? 0,
+            GLat = motion.GForceLateral / PacketFormat.GForceScale,
+            GLon = motion.GForceLongitudinal / PacketFormat.GForceScale,
+            GVert = motion.GForceVertical / PacketFormat.GForceScale,
+            Yaw = motion.Yaw,
+            Pitch = motion.Pitch,
+            Roll = motion.Roll,
             LapDistance = l.LapDistance,
             CurrentLapMs = l.CurrentLapTimeInMs,
             Lap = l.CurrentLapNum,
@@ -709,9 +728,9 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
                 ResultStatus = l.ResultStatus,
                 SpeedTrapLap = l.SpeedTrapFastestLap,
             },
-            Chassis = _motionEx is { } mx ? BuildChassis(mx) : null,
-            Setup = _setups is { } su ? BuildSetup(su.Cars[i], su.NextFrontWingValue) : null,
-            TyreSets = _tyreSets is { } ts ? BuildTyreSets(ts) : null,
+            Chassis = _motionEx.HasValue ? BuildChassis(In(in _motionEx)) : null,
+            Setup = _setups.HasValue ? BuildSetup(In(in _setups).Cars[i], In(in _setups).NextFrontWingValue) : null,
+            TyreSets = _tyreSets.HasValue ? BuildTyreSets(In(in _tyreSets)) : null,
         };
     }
 
