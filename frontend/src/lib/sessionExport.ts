@@ -3,7 +3,7 @@
 import type { SetupInfo, Snapshot } from '../api/types.ts';
 import type { Lap } from '../laps/lapMath.ts';
 import type { LapView } from '../laps/lapView.ts';
-import { SAMPLE_EXTRA_HEADER, sampleExtra, toCsv, type Cell } from './csv.ts';
+import { LAP_EXTRA_HEADER, SAMPLE_EXTRA_HEADER, lapExtra, sampleExtra, toCsv, type Cell } from './csv.ts';
 import { code } from './format.ts';
 import { ACTUAL_TO_LABEL, SESSION_TYPES, WEATHER, team, trackName } from './meta.ts';
 import { zip } from './zip.ts';
@@ -75,6 +75,7 @@ export function sessionExport(snap: Snapshot, store: LapView, now = new Date()):
     'top_speed_kmh', 'avg_speed_kmh', 'speed_trap_kmh', 'full_throttle_pct', 'braking_pct', 'gear_changes',
     'deployed_mj', 'harvested_mj', 'net_mj', 'boost_pct', 'battery_start_mj', 'battery_end_mj',
     'fuel_used_kg', 'tyre_wear_added_pct', 'compound', 'tyre_age_laps', 'samples',
+    ...LAP_EXTRA_HEADER,
     ...SETUP_HEADER,
   ];
   const ms = (v: number | null | undefined) => (v === null || v === undefined ? null : Math.round(v));
@@ -86,6 +87,7 @@ export function sessionExport(snap: Snapshot, store: LapView, now = new Date()):
       st.topSpeed, st.avgSpeed, st.speedTrapKmh ?? null, st.fullThrottlePct, st.brakingPct, st.gearChanges,
       st.deployedJ / 1e6, st.harvestedJ / 1e6, (st.harvestedJ - st.deployedJ) / 1e6, st.boostPct, st.ersStartJ / 1e6, st.ersEndJ / 1e6,
       st.fuelUsedKg, st.wearDeltaPct, COMPOUNDS[st.compound] ?? st.compound, st.tyreAge, l.samples.length,
+      ...lapExtra(l),
       ...setupCells(l.setup),
     ];
   });
@@ -143,6 +145,13 @@ laps.csv         One row per lap. group = yours / driver best. kind = timed (cle
                  s1..s3 and mini_1..mini_25 in ms. Energy in MJ (battery holds 4 MJ).
                  speed_trap_kmh: the game only reports each car's fastest trap pass, so
                  a lap has it only when it set a new fastest pass for that car.
+                 position_start/_end: race position at the start and end of the lap.
+                 ahead_min_s: closest time gap to a car ahead on track during the lap.
+                 traffic_pct: share of the lap within 1.5 s of a car ahead on track
+                 (slipstream or dirty air); near 0 = clean air. Compare clean laps.
+                 safety_car: safety car / VSC / formation lap during the lap.
+                 warnings, track_limit_warnings: warnings given during the lap.
+                 flashback: a flashback rewound into the lap.
                  setup_*: your setup at the end of that lap (empty for other drivers).
 samples.csv      Every sample of every lap above, about one every 4 m.
                  throttle/brake 0..1, steer -1 (left) .. +1 (right), g_lon < 0 = braking,

@@ -12,7 +12,7 @@ function fixture() {
     { ...sample(0, 0, 180), pos: 3, gapMs: 850, aheadM: 25, x: 10.5, y: 2, z: -40.25, ot: true, aero: 1 },
     sample(1000, 82_700),
   ];
-  const mine = { ...lap(4, 82_700, [3000, 3100], 'timed', samples), setup, stats: { ...lap(4, 0, []).stats, speedTrapKmh: 331.5 } };
+  const mine = { ...lap(4, 82_700, [3000, 3100], 'timed', samples), setup, stats: { ...lap(4, 0, []).stats, speedTrapKmh: 331.5, posStart: 3, posEnd: 2, aheadMinS: 0.42, trafficPct: 37.5, safetyCar: 2, warnings: 1, trackLimitWarnings: 1, flashback: false } };
   const theirs = { ...lap(9, 82_200, []), carIdx: 3 };
   const store = new LapView();
   store.loadHistory({
@@ -57,6 +57,13 @@ describe('sessionExport', () => {
     const [mine, theirs] = rows(files['laps.csv']);
     expect(mine).toMatchObject({ group: 'yours', driver: 'VERSTAPPEN', lap: 'L4', mini_1_ms: '3000', speed_trap_kmh: '331.5', setup_front_wing: '28', setup_tyre_pressure_fl_psi: '23.1' });
     expect(theirs).toMatchObject({ group: 'driver best', driver: 'NORRIS', lap: 'NOR L9', setup_front_wing: '' });
+  });
+
+  it('says how clean each lap was', () => {
+    const [mine, theirs] = rows(files['laps.csv']);
+    expect(mine).toMatchObject({ position_start: '3', position_end: '2', positions_gained: '1', ahead_min_s: '0.42', traffic_pct: '37.5',
+      safety_car: 'virtual safety car', warnings: '1', track_limit_warnings: '1', flashback: 'false' });
+    expect(theirs).toMatchObject({ position_start: '', traffic_pct: '', safety_car: '' });
   });
 
   it('writes every sample of every lap', () => {

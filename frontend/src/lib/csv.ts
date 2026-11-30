@@ -16,6 +16,24 @@ export function toCsv(header: string[], rows: Cell[][]): string {
   return [header, ...rows].map((r) => r.map(cell).join(',')).join('\n') + '\n';
 }
 
+/** How clean a lap was: positions, traffic, safety car, warnings and flashbacks. */
+export const LAP_EXTRA_HEADER = [
+  'position_start', 'position_end', 'positions_gained', 'ahead_min_s', 'traffic_pct',
+  'safety_car', 'warnings', 'track_limit_warnings', 'flashback',
+];
+
+const SAFETY_CAR_NAMES = ['none', 'safety car', 'virtual safety car', 'formation lap'];
+
+export function lapExtra(l: Lap): Cell[] {
+  const st = l.stats;
+  const gained = st.posStart && st.posEnd ? st.posStart - st.posEnd : null;
+  return [
+    st.posStart, st.posEnd, gained, st.aheadMinS, st.trafficPct,
+    st.safetyCar === undefined ? null : SAFETY_CAR_NAMES[st.safetyCar] ?? st.safetyCar,
+    st.warnings, st.trackLimitWarnings, st.flashback,
+  ];
+}
+
 /** Traffic, world position and 2026 modes of a lap sample; empty on laps recorded before them. */
 export const SAMPLE_EXTRA_HEADER = ['position', 'gap_ahead_ms', 'ahead_m', 'ahead_s', 'x', 'y', 'z', 'overtake', 'aero_mode'];
 
@@ -55,6 +73,7 @@ export function lapSummaryCsv(laps: { lap: Lap; label: string; group: string }[]
     'group', 'lap', 'lap_number', 'kind', 'lap_time_ms', 's1_ms', 's2_ms', 's3_ms', 'top_speed_kmh', 'avg_speed_kmh',
     'full_throttle_pct', 'braking_pct', 'gear_changes', 'deployed_mj', 'harvested_mj', 'net_mj', 'boost_pct',
     'battery_start_mj', 'battery_end_mj', 'fuel_used_kg', 'tyre_wear_added_pct', 'compound', 'tyre_age_laps', 'saved_at',
+    ...LAP_EXTRA_HEADER,
   ];
   const rows: Cell[][] = laps.map(({ lap: l, label, group }) => {
     const s = l.stats;
@@ -62,6 +81,7 @@ export function lapSummaryCsv(laps: { lap: Lap; label: string; group: string }[]
       group, label, l.lap, l.kind, l.timeMs, ms(l.sectors[0]), ms(l.sectors[1]), ms(l.sectors[2]), s.topSpeed, s.avgSpeed,
       s.fullThrottlePct, s.brakingPct, s.gearChanges, s.deployedJ / 1e6, s.harvestedJ / 1e6, (s.harvestedJ - s.deployedJ) / 1e6, s.boostPct,
       s.ersStartJ / 1e6, s.ersEndJ / 1e6, s.fuelUsedKg, s.wearDeltaPct, COMPOUND_NAMES[s.compound] ?? s.compound, s.tyreAge, l.saved?.savedAt ?? null,
+      ...lapExtra(l),
     ];
   });
   return toCsv(header, rows);
