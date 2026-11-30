@@ -80,6 +80,23 @@ public class SimulatedRaceTests
         Assert.True(d.RideFront > 4);
         Assert.True(d.BrakeTemp.RL > 0);
         Assert.True(d.HarvestedLapJ >= 0);
+        Assert.InRange(d.WheelSpeed.RL, d.Speed * 0.9, d.Speed * 1.1);
+        Assert.True(d.LatForce.FL != 0 || d.LongForce.FL != 0);
+    }
+
+    [Fact]
+    public void Player_frames_show_how_the_car_rotates_through_corners()
+    {
+        var (_, laps) = Run(seconds: 200);
+        var frames = laps.Detail(laps.PlayerBestLap!.Id)!;
+        var cornering = frames.Where(f => MathF.Abs(f.GLat) > 2).ToList();
+
+        Assert.NotEmpty(cornering);
+        Assert.Contains(cornering, f => MathF.Abs(f.YawRate) > 5);
+        Assert.Contains(cornering, f => MathF.Abs(f.WheelAngle) > 0.5f);
+        Assert.Contains(cornering, f => f.SideSlip != 0);
+        // The simulated car's front tyres run larger slip angles: it understeers.
+        Assert.True(cornering.Average(f => f.Balance) > 0);
     }
 
     [Fact]

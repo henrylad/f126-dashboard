@@ -85,4 +85,33 @@ public readonly record struct FrameSample
     /// <summary>Front and rear plank height above the road, mm.</summary>
     public float RideFront { get; init; }
     public float RideRear { get; init; }
+
+    // Car balance (extended motion, your car only)
+    /// <summary>Wheel speed, km/h.</summary>
+    public Wheel4 WheelSpeed { get; init; }
+    /// <summary>Lateral and longitudinal tyre force, N.</summary>
+    public Wheel4 LatForce { get; init; }
+    public Wheel4 LongForce { get; init; }
+    /// <summary>Camber, degrees.</summary>
+    public Wheel4 Camber { get; init; }
+    /// <summary>
+    /// Angle between where the car points and where it travels, degrees (from its own
+    /// velocity: sideways over forwards). Large in a slide.
+    /// </summary>
+    public float SideSlip { get; init; }
+    /// <summary>How fast the car rotates about its vertical axis, degrees per second.</summary>
+    public float YawRate { get; init; }
+    /// <summary>Steered angle of the front wheels, degrees.</summary>
+    public float WheelAngle { get; init; }
+    /// <summary>Roll of the front and rear axle and the chassis pitch, degrees.</summary>
+    public float RollFront { get; init; }
+    public float RollRear { get; init; }
+    public float Pitch { get; init; }
+
+    /// <summary>
+    /// Front minus rear slip angle (mean of each axle's absolute slip angle), degrees:
+    /// above zero the front slides more (understeer), below zero the rear (oversteer).
+    /// Only meaningful while cornering.
+    /// </summary>
+    public float Balance => (MathF.Abs(SlipAngle.FL) + MathF.Abs(SlipAngle.FR)) / 2 - (MathF.Abs(SlipAngle.RL) + MathF.Abs(SlipAngle.RR)) / 2;
 }

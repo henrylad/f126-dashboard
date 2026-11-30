@@ -197,11 +197,23 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
                 Load = Laps.Wheel4.From(m.WheelVertForce),
                 RideFront = m.FrontAeroHeight * 1000,
                 RideRear = m.RearAeroHeight * 1000,
+                WheelSpeed = Scaled(Laps.Wheel4.From(m.WheelSpeed), 3.6f),
+                LatForce = Laps.Wheel4.From(m.WheelLatForce),
+                LongForce = Laps.Wheel4.From(m.WheelLongForce),
+                Camber = Scaled(Laps.Wheel4.From(m.WheelCamber), 180 / MathF.PI),
+                // Car frame: x right, z forward. Standing still there is no direction of travel.
+                SideSlip = MathF.Abs(m.LocalVelocityZ) < 1 ? 0 : Deg(MathF.Atan2(m.LocalVelocityX, m.LocalVelocityZ)),
+                YawRate = Deg(m.AngularVelocityY),
+                WheelAngle = Deg(m.FrontWheelsAngle),
+                RollFront = Deg(m.FrontRollAngle),
+                RollRear = Deg(m.RearRollAngle),
+                Pitch = Deg(m.ChassisPitch),
             };
         }
         return new PlayerFrame(session, car, _setups is { } su ? BuildSetup(su.Cars[i], su.NextFrontWingValue) : null, detail);
 
         static float Deg(float rad) => rad * (180 / MathF.PI);
+        static Laps.Wheel4 Scaled(Laps.Wheel4 w, float k) => new(w.RL * k, w.RR * k, w.FL * k, w.FR * k);
     }
 
     private long NowMs() => time.GetUtcNow().ToUnixTimeMilliseconds();
