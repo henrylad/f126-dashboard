@@ -35,14 +35,14 @@ export function sampleExtra(s: Sample): Cell[] {
 export function lapsCsv(laps: { lap: Lap; label: string }[]): string {
   const header = [
     'lap', 'lap_number', 'kind', 'lap_time_ms', 'distance_m', 'time_ms', 'speed_kmh', 'throttle', 'brake', 'gear',
-    'rpm', 'steer', 'g_lat', 'g_lon', 'ers_j', 'ers_mode', 'slip_front_pct', 'slip_rear_pct',
+    'rpm', 'steer', 'g_lat', 'g_lon', 'ers_j', 'ers_mode', 'slip_front_pct', 'slip_rear_pct', ...SAMPLE_EXTRA_HEADER,
   ];
   const rows: Cell[][] = [];
   for (const { lap, label } of laps) {
     for (const s of lap.samples) {
       rows.push([
         label, lap.lap, lap.kind, lap.timeMs, s.d, s.t, s.speed, s.throttle, s.brake, s.gear,
-        s.rpm, s.steer, s.gLat, s.gLon, s.ers, s.mode, s.slipFront, s.slipRear,
+        s.rpm, s.steer, s.gLat, s.gLon, s.ers, s.mode, s.slipFront, s.slipRear, ...sampleExtra(s),
       ]);
     }
   }

@@ -18,12 +18,14 @@ describe('toCsv', () => {
 });
 
 describe('lapsCsv', () => {
-  it('writes every sample with steering, revs, G-forces and slip', () => {
+  it('writes every sample with steering, revs, G-forces, slip, traffic and position', () => {
     const l = lap(7, 82_000, []);
-    l.samples[1] = { ...l.samples[1], steer: -0.25, gLat: 3.1, gLon: -4.2, slipRear: 6.5 };
-    const [header, , second] = lapsCsv([{ lap: l, label: 'L7' }]).trim().split('\n');
-    expect(header).toBe('lap,lap_number,kind,lap_time_ms,distance_m,time_ms,speed_kmh,throttle,brake,gear,rpm,steer,g_lat,g_lon,ers_j,ers_mode,slip_front_pct,slip_rear_pct');
-    expect(second).toBe('L7,7,timed,82000,1000,82000,200,1,0,7,11000,-0.25,3.1,-4.2,3000000,1,,6.5');
+    l.samples[1] = { ...l.samples[1], steer: -0.25, gLat: 3.1, gLon: -4.2, slipRear: 6.5, pos: 2, gapMs: 400, aheadM: 111.1, x: 1, y: 2, z: 3, ot: false, aero: 0 };
+    const [header, first, second] = lapsCsv([{ lap: l, label: 'L7' }]).trim().split('\n');
+    expect(header).toBe('lap,lap_number,kind,lap_time_ms,distance_m,time_ms,speed_kmh,throttle,brake,gear,rpm,steer,g_lat,g_lon,ers_j,ers_mode,slip_front_pct,slip_rear_pct,'
+      + 'position,gap_ahead_ms,ahead_m,ahead_s,x,y,z,overtake,aero_mode');
+    expect(second).toBe('L7,7,timed,82000,1000,82000,200,1,0,7,11000,-0.25,3.1,-4.2,3000000,1,,6.5,2,400,111.1,2,1,2,3,false,0');
+    expect(first.endsWith(',,,,,,,,,')).toBe(true);
   });
 });
 
