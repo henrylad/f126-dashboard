@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Snapshot } from '../../api/types.ts';
+import type { PastSession } from '../../api/useTelemetry.ts';
 import type { LapView } from '../../laps/lapView.ts';
 import { savedDate, theoreticalBest, type Lap } from '../../laps/lapMath.ts';
 import { hasTelemetry, verdict as findVerdict } from '../../laps/lossZones.ts';
 import { code } from '../../lib/format.ts';
 import { C, LAP_COLOURS, type Range } from '../../lib/chart.ts';
-import { team } from '../../lib/meta.ts';
+import { SESSION_TYPES, team, trackName } from '../../lib/meta.ts';
 import { LapRail, type Filter } from './LapRail.tsx';
 import { Verdict } from './Verdict.tsx';
 import { CompareChart, type Compared } from './CompareChart.tsx';
@@ -59,7 +60,8 @@ function useEasedRange(target: Range): Range {
   return shown;
 }
 
-export function LapAnalysis({ snap, store }: { snap: Snapshot; store: LapView }) {
+/** @param previous The session before this one, while it can still be exported. */
+export function LapAnalysis({ snap, store, previous }: { snap: Snapshot; store: LapView; previous?: PastSession | null }) {
   const session = snap.session!;
   const len = session.trackLength || 1;
   const laps = store.laps;
@@ -160,6 +162,13 @@ export function LapAnalysis({ snap, store }: { snap: Snapshot; store: LapView })
         <h1>No laps yet</h1>
         <p>Every lap you finish shows up here. Pick two and this tab shows how much time you lost, where on the lap, and what the telemetry did differently there.</p>
         <p className="dim">Other drivers' fastest laps appear as soon as they set one.</p>
+        {previous && (
+          <p>
+            <button className="btn primary" onClick={async () => { const f = await fetchSessionExport(previous.snap, previous.store); download(f.name, f.data, 'application/zip'); }}>
+              Export previous session (ZIP)
+            </button>
+          </p>
+        )}
       </div>
     );
   }
@@ -211,7 +220,10 @@ export function LapAnalysis({ snap, store }: { snap: Snapshot; store: LapView })
 
         <section className="a-section" aria-labelledby="h-data">
           <LapTable headingId="h-data" laps={laps} driverLaps={driverLaps} savedLaps={savedLaps} labelOf={labelOf}
-            onExportSession={async () => { const f = await fetchSessionExport(snap, store); download(f.name, f.data, 'application/zip'); }} ownerOf={ownerOf} bests={bests}
+            onExportSession={async () => { const f = await fetchSessionExport(snap, store); download(f.name, f.data, 'application/zip'); }}
+            onExportPrevious={previous ? async () => { const f = await fetchSessionExport(previous.snap, previous.store); download(f.name, f.data, 'application/zip'); } : null}
+            previousLabel={previous?.snap.session ? `${trackName(previous.snap.session.trackId)} · ${SESSION_TYPES[previous.snap.session.sessionType] ?? 'session'}` : null}
+            ownerOf={ownerOf} bests={bests}
             refLap={refLap} compared={compared} colourOf={(id) => { const s = selected.find((x) => x.id === id); return s ? colourOfLap(id, s.slot) : null; }} />
         </section>
       </div>

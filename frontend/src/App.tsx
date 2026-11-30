@@ -28,7 +28,7 @@ function savedTab(): Tab {
 }
 
 export function App() {
-  const { snap: live, store, connected, held } = useTelemetry();
+  const { snap: live, store, connected, held, previous } = useTelemetry();
   const waiting = !live || live.lastPacketAgoMs === null || live.lastPacketAgoMs > STALE_MS;
   // When the session ends the game stops sending or moves on to a new session id, and the
   // live snapshot loses the session and your car. Keep showing what was recorded until a
@@ -69,7 +69,7 @@ export function App() {
       ) : (
         <>
         {/* Every tab stays mounted so selections, scroll and the telemetry buffer survive switching. */}
-        <div className="tab-body" hidden={tab !== 'laps'}><LapAnalysis snap={snap} store={store} /></div>
+        <div className="tab-body" hidden={tab !== 'laps'}><LapAnalysis snap={snap} store={store} previous={previous} /></div>
         <div className="tab-body" hidden={tab !== 'telemetry'}><Telemetry snap={snap} store={store} /></div>
         <main className="main" hidden={tab !== 'live'}>
           <div className="col">

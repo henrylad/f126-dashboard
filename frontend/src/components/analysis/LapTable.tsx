@@ -79,6 +79,10 @@ interface Props {
   compared: { lap: Lap; label: string }[];
   /** Downloads everything recorded this session as a ZIP; may take a moment to fetch from the server. */
   onExportSession: () => Promise<void> | void;
+  /** Downloads the session before this one; null when there is none to export. */
+  onExportPrevious?: (() => Promise<void>) | null;
+  /** E.g. "Madrid · Qualifying 3", for the previous session's button. */
+  previousLabel?: string | null;
 }
 
 /** Session-best mark: a drawn dot, with its meaning for screen readers. */
@@ -92,13 +96,19 @@ const Arrow = ({ dir }: { dir: 1 | -1 }) => (
   </svg>
 );
 
-export function LapTable({ headingId, laps, driverLaps, savedLaps, labelOf, ownerOf, bests, refLap, colourOf, compared, onExportSession }: Props) {
+export function LapTable({ headingId, laps, driverLaps, savedLaps, labelOf, ownerOf, bests, refLap, colourOf, compared, onExportSession, onExportPrevious, previousLabel }: Props) {
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'order', dir: 1 });
   const [all, setAll] = useState(false);
   const [exporting, setExporting] = useState(false);
   const exportSession = async () => {
     setExporting(true);
     try { await onExportSession(); } finally { setExporting(false); }
+  };
+  const [exportingPrevious, setExportingPrevious] = useState(false);
+  const exportPrevious = async () => {
+    if (!onExportPrevious) return;
+    setExportingPrevious(true);
+    try { await onExportPrevious(); } finally { setExportingPrevious(false); }
   };
   const cols = all ? [...CORE, ...MORE] : CORE;
   const onSort = (key: SortKey) =>
@@ -195,6 +205,12 @@ export function LapTable({ headingId, laps, driverLaps, savedLaps, labelOf, owne
             title="Download the whole session as a ZIP of CSV files: every lap with all samples, your laps at full rate with every wheel, energy, traffic, the field's laps and strategies, the result and every event">
             {exporting ? 'Exporting…' : 'Export session (ZIP)'}
           </button>
+          {onExportPrevious && (
+            <button className="btn" onClick={exportPrevious} disabled={exportingPrevious} aria-busy={exportingPrevious}
+              title={`Download the session before this one${previousLabel ? ` (${previousLabel})` : ''}; kept until another session replaces it`}>
+              {exportingPrevious ? 'Exporting…' : 'Export previous session (ZIP)'}
+            </button>
+          )}
           <button className="btn" disabled={!compared.length} onClick={() => download(`pitwall-laps-${stamp()}.csv`, lapsCsv(compared))}
             title={compared.length ? 'Download every sample of the compared laps as CSV' : 'Pick laps to compare first'}>
             Export compared (CSV)
