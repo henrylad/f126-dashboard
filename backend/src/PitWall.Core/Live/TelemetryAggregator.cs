@@ -17,6 +17,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     private const int DefaultMaxRpm = 13_000;
 
     private readonly EventFeed _feed = new();
+    private readonly EventLog _log = new();
     private readonly int[] _bestLapMs = new int[PacketFormat.MaxCars];
     private readonly Queue<long> _packetTimes = new();
 
@@ -37,6 +38,9 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     private int? _wrongFormat;
 
     public TelemetrySource Source => source;
+
+    /// <summary>Every event of the current session, oldest first.</summary>
+    public IReadOnlyList<LoggedEvent> EventLog => _log.Events;
 
     public void Ingest(ReadOnlySpan<byte> data)
     {
@@ -69,7 +73,10 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
             case CarSetupsPacket p: _setups = p; break;
             case TyreSetsPacket p when p.CarIdx == header.PlayerCarIndex: _tyreSets = p; break;
             case SessionHistoryPacket p: OnSessionHistory(p); break;
-            case EventPacket p: _feed.Add(header.SessionTime, p, DriverName); break;
+            case EventPacket p:
+                _feed.Add(header.SessionTime, p, DriverName);
+                _log.Add(header.SessionTime, p, header.PlayerCarIndex, DriverName, PlaceOf);
+                break;
         }
     }
 
@@ -111,6 +118,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         _tyreSets = null;
         Array.Clear(_bestLapMs);
         _feed.Clear();
+        _log.Clear();
     }
 
     private void OnSessionHistory(in SessionHistoryPacket p)
@@ -124,6 +132,13 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     {
         var name = idx < PacketFormat.MaxCars && _participants is { } p ? p.Cars[idx].Name.ToString() : "";
         return name.Length > 0 ? name : $"Car {idx + 1}";
+    }
+
+    private CarPlace? PlaceOf(int idx)
+    {
+        if (idx >= PacketFormat.MaxCars || _lap is not { } laps) return null;
+        ref readonly var l = ref laps.Cars[idx];
+        return new CarPlace(l.CurrentLapNum, Math.Round(l.LapDistance, 1));
     }
 
     private SessionInfo? BuildSessionInfo()

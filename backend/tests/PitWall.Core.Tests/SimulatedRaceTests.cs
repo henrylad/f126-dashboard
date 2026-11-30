@@ -39,6 +39,15 @@ public class SimulatedRaceTests
     }
 
     [Fact]
+    public void Logs_events_with_where_the_player_was()
+    {
+        var log = Run(seconds: 5).State.EventLog;
+
+        Assert.Equal(["SSTA", "LGOT"], log.Take(2).Select(e => e.Code));
+        Assert.All(log, e => Assert.True(e.T >= 0));
+    }
+
+    [Fact]
     public void Player_detail_carries_chassis_setup_and_lap_data()
     {
         var player = Run(seconds: 5).State.Snapshot().Player;
