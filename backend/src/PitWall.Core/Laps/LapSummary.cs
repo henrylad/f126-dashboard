@@ -25,6 +25,11 @@ public sealed record LapContext
     public bool Flashback { get; init; }
     public bool YellowFlag { get; init; }
     public bool BlueFlag { get; init; }
+    /// <summary>Per-wheel tyre wear at the start and end of the lap, and tyre damage and blistering at its end.</summary>
+    public IReadOnlyList<double>? WearStart { get; init; }
+    public IReadOnlyList<double>? WearEnd { get; init; }
+    public IReadOnlyList<int>? TyreDamageEnd { get; init; }
+    public IReadOnlyList<int>? BlistersEnd { get; init; }
 }
 
 public static class LapSummary
@@ -127,6 +132,11 @@ public static class LapSummary
                 Flashback = ctx.Flashback,
                 YellowFlag = ctx.YellowFlag,
                 BlueFlag = ctx.BlueFlag,
+                WearAddedPct = ctx.WearStart is { Count: 4 } ws && ctx.WearEnd is { Count: 4 } we
+                    ? [.. ws.Zip(we, (x, y) => Round(y - x, 2))] : null,
+                WearEndPct = ctx.WearEnd is { Count: 4 } e ? [.. e.Select(x => Round(x, 2))] : null,
+                TyreDamageEnd = ctx.TyreDamageEnd is { Count: 4 } td ? td : null,
+                BlistersEnd = ctx.BlistersEnd is { Count: 4 } bl ? bl : null,
             },
         };
     }

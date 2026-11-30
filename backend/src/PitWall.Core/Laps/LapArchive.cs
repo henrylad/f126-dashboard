@@ -38,6 +38,7 @@ internal sealed class LapArchive(MiniSectorTimer minis)
         public LapFlags Flags = new(fromLine: false);
         public double? FuelStartKg;
         public double? WearStartPct;
+        public IReadOnlyList<double>? WearStart;
         public (int All, int TrackLimits)? WarningsStart;
         public Lap? Best;
         /// <summary>The latest setup seen (player only), so a lap keeps the setup it ended with.</summary>
@@ -100,6 +101,7 @@ internal sealed class LapArchive(MiniSectorTimer minis)
             r.Flags = new LapFlags(fromLine: prev is not null);
             r.FuelStartKg = prev is null ? null : car.FuelKg;
             r.WearStartPct = prev is null ? null : car.TyreWearAvg;
+            r.WearStart = prev is null || car.TyreWear.Count != 4 ? null : car.TyreWear;
             r.WarningsStart = prev is null ? null : (car.TotalWarnings, car.CornerCuttingWarnings);
         }
         if (setup is not null) r.Setup = setup;
@@ -178,6 +180,10 @@ internal sealed class LapArchive(MiniSectorTimer minis)
             Flashback = f.Flashback,
             YellowFlag = f.Yellow,
             BlueFlag = f.Blue,
+            WearStart = r.WearStart,
+            WearEnd = car.TyreWear.Count == 4 ? car.TyreWear : null,
+            TyreDamageEnd = car.TyreDamage.Count == 4 ? car.TyreDamage : null,
+            BlistersEnd = car.TyreBlisters.Count == 4 ? car.TyreBlisters : null,
         }) with
         {
             Setup = car.IsPlayer ? r.Setup : null,

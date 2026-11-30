@@ -113,6 +113,10 @@ public sealed record CarRow
     public int ErsDeployMode { get; init; }
     public double FuelKg { get; init; }
     public double TyreWearAvg { get; init; }
+    /// <summary>Per wheel (RL, RR, FL, FR): tyre wear %, tyre damage % and blistering %. Empty before the damage packet.</summary>
+    public IReadOnlyList<double> TyreWear { get; init; } = [];
+    public IReadOnlyList<int> TyreDamage { get; init; } = [];
+    public IReadOnlyList<int> TyreBlisters { get; init; } = [];
     public double Steer { get; init; }
     public int Rpm { get; init; }
     public double GLat { get; init; }

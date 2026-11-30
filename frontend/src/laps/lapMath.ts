@@ -77,6 +77,11 @@ export interface LapStats {
   /** A yellow / blue flag was shown to the car during the lap. */
   yellowFlag?: boolean;
   blueFlag?: boolean;
+  /** Per wheel [RL, RR, FL, FR]: tyre wear added during the lap and at its end, %; tyre damage and blistering at its end, %. */
+  wearAddedPct?: Wheels<number> | null;
+  wearEndPct?: Wheels<number> | null;
+  tyreDamageEnd?: Wheels<number> | null;
+  blistersEnd?: Wheels<number> | null;
 }
 
 export interface Lap {

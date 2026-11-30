@@ -243,6 +243,25 @@ public class SimulatedRaceTests
     }
 
     [Fact]
+    public void Every_lap_records_the_wear_of_each_tyre()
+    {
+        var (_, laps) = Run(seconds: 200);
+        var timed = laps.Laps.Where(l => l.Kind == LapKind.Timed).Concat(laps.DriverBests()).ToList();
+
+        Assert.NotEmpty(timed);
+        // The simulator adds a lap's wear in one step at the line and sends damage 10 times a second,
+        // so a step can land on either side of the line; over all laps it evens out.
+        Assert.All(timed, l =>
+        {
+            Assert.Equal(4, l.Stats.WearAddedPct!.Count);
+            Assert.All(l.Stats.WearAddedPct, w => Assert.InRange(w, 0, 5));
+            Assert.Equal(4, l.Stats.WearEndPct!.Count);
+        });
+        // The rears wear faster than the fronts.
+        Assert.True(timed.Sum(l => l.Stats.WearAddedPct![0]) > timed.Sum(l => l.Stats.WearAddedPct![2]));
+    }
+
+    [Fact]
     public void Player_laps_keep_their_setup_and_the_speed_trap_lands_on_its_lap()
     {
         var (state, laps) = Run(seconds: 200);

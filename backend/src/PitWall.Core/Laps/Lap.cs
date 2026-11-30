@@ -88,6 +88,14 @@ public sealed record LapStats
     public bool YellowFlag { get; init; }
     /// <summary>A blue flag was shown to the car during the lap (a faster car is lapping it).</summary>
     public bool BlueFlag { get; init; }
+    /// <summary>
+    /// Per wheel (RL, RR, FL, FR): tyre wear added during the lap and at its end, %, and
+    /// tyre damage and blistering at its end, %. Null when the game sent no damage data.
+    /// </summary>
+    public IReadOnlyList<double>? WearAddedPct { get; init; }
+    public IReadOnlyList<double>? WearEndPct { get; init; }
+    public IReadOnlyList<int>? TyreDamageEnd { get; init; }
+    public IReadOnlyList<int>? BlistersEnd { get; init; }
 }
 
 /// <summary>A completed lap with its sectors, stats and a trimmed telemetry trace.</summary>

@@ -77,6 +77,10 @@ export interface CarRow {
   ersDeployMode: number;
   fuelKg: number;
   tyreWearAvg: number;
+  /** Per wheel: tyre wear, damage and blistering, %; empty before the damage packet. */
+  tyreWear: number[];
+  tyreDamage: number[];
+  tyreBlisters: number[];
   steer: number;
   rpm: number;
   gLat: number;
