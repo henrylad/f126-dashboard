@@ -3,7 +3,7 @@
 import type { SetupInfo, Snapshot } from '../api/types.ts';
 import type { Lap } from '../laps/lapMath.ts';
 import type { LapView } from '../laps/lapView.ts';
-import { toCsv, type Cell } from './csv.ts';
+import { SAMPLE_EXTRA_HEADER, sampleExtra, toCsv, type Cell } from './csv.ts';
 import { code } from './format.ts';
 import { ACTUAL_TO_LABEL, SESSION_TYPES, WEATHER, team, trackName } from './meta.ts';
 import { zip } from './zip.ts';
@@ -92,13 +92,13 @@ export function sessionExport(snap: Snapshot, store: LapView, now = new Date()):
 
   const sampleHeader = [
     'group', 'driver', 'lap', 'lap_number', 'kind', 'distance_m', 'time_ms', 'speed_kmh', 'throttle', 'brake', 'gear',
-    'rpm', 'steer', 'g_lat', 'g_lon', 'ers_j', 'ers_mode', 'slip_front_pct', 'slip_rear_pct',
+    'rpm', 'steer', 'g_lat', 'g_lon', 'ers_j', 'ers_mode', 'slip_front_pct', 'slip_rear_pct', ...SAMPLE_EXTRA_HEADER,
   ];
   const sampleRows: Cell[][] = [];
   for (const { lap: l, group, driver, label } of laps) {
     for (const x of l.samples) {
       sampleRows.push([group, driver, label, l.lap, l.kind, x.d, x.t, x.speed, x.throttle, x.brake, x.gear,
-        x.rpm, x.steer, x.gLat, x.gLon, x.ers, ERS_MODE[x.mode] ?? x.mode, x.slipFront, x.slipRear]);
+        x.rpm, x.steer, x.gLat, x.gLon, x.ers, ERS_MODE[x.mode] ?? x.mode, x.slipFront, x.slipRear, ...sampleExtra(x)]);
     }
   }
 
@@ -149,6 +149,12 @@ samples.csv      Every sample of every lap above, about one every 4 m.
                  ers_j = battery charge in joules, ers_mode = deploy mode,
                  slip_*_pct = mean wheel slip per axle (your laps only; positive =
                  wheelspin, negative = locking).
+                 position = race position; gap_ahead_ms = race interval to the car one
+                 place ahead (timing, 0 for the leader); ahead_m / ahead_s = distance
+                 and time to the car physically ahead on track (any car, also in
+                 practice and qualifying; within ~1.5 s = slipstream or dirty air).
+                 x, y, z = world position in metres (y is up) for comparing lines.
+                 overtake = 2026 overtake mode active; aero_mode 0 corner, 1 straight.
 speed_traps.csv  Each driver's fastest speed-trap pass this session and its lap.
 tyre_sets.csv    Your tyre sets for the weekend (when the game sent them):
                  wear, laps left, lap time against the fitted set.

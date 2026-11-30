@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { CarRow, PlayerDetail, SetupInfo, Snapshot } from '../api/types.ts';
 import { LapView } from '../laps/lapView.ts';
-import { lap } from '../laps/testLaps.ts';
+import { lap, sample } from '../laps/testLaps.ts';
 import { sessionExport } from './sessionExport.ts';
 import { unzip } from './testZip.ts';
 
 const setup = { frontWing: 28, rearWing: 24, brakeBias: 55, tyresPressure: [21.2, 21.2, 23.1, 23.1] } as unknown as SetupInfo;
 
 function fixture() {
-  const mine = { ...lap(4, 82_700, [3000, 3100]), setup, stats: { ...lap(4, 0, []).stats, speedTrapKmh: 331.5 } };
+  const samples = [
+    { ...sample(0, 0, 180), pos: 3, gapMs: 850, aheadM: 25, x: 10.5, y: 2, z: -40.25, ot: true, aero: 1 },
+    sample(1000, 82_700),
+  ];
+  const mine = { ...lap(4, 82_700, [3000, 3100], 'timed', samples), setup, stats: { ...lap(4, 0, []).stats, speedTrapKmh: 331.5 } };
   const theirs = { ...lap(9, 82_200, []), carIdx: 3 };
   const store = new LapView();
   store.loadHistory({
@@ -57,6 +61,14 @@ describe('sessionExport', () => {
 
   it('writes every sample of every lap', () => {
     expect(rows(files['samples.csv'])).toHaveLength(4);
+  });
+
+  it('writes the traffic, world position and 2026 modes of each sample', () => {
+    const [first, second] = rows(files['samples.csv']);
+    // 25 m at 180 km/h (50 m/s) is half a second.
+    expect(first).toMatchObject({ position: '3', gap_ahead_ms: '850', ahead_m: '25', ahead_s: '0.5', x: '10.5', y: '2', z: '-40.25', overtake: 'true', aero_mode: '1' });
+    // Laps recorded before these channels leave them empty.
+    expect(second).toMatchObject({ position: '', gap_ahead_ms: '', ahead_m: '', x: '', overtake: '' });
   });
 
   it('ranks the speed traps', () => {

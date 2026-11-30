@@ -1,6 +1,6 @@
 // CSV export: plain comma-separated files with a header row, numbers in
 // invariant format (dot decimals), one row per sample.
-import type { Lap } from '../laps/lapMath.ts';
+import type { Lap, Sample } from '../laps/lapMath.ts';
 import type { TSample } from '../components/telemetry/history.ts';
 
 export type Cell = string | number | boolean | null | undefined;
@@ -14,6 +14,21 @@ function cell(v: Cell): string {
 
 export function toCsv(header: string[], rows: Cell[][]): string {
   return [header, ...rows].map((r) => r.map(cell).join(',')).join('\n') + '\n';
+}
+
+/** Traffic, world position and 2026 modes of a lap sample; empty on laps recorded before them. */
+export const SAMPLE_EXTRA_HEADER = ['position', 'gap_ahead_ms', 'ahead_m', 'ahead_s', 'x', 'y', 'z', 'overtake', 'aero_mode'];
+
+/** Seconds to cover the gap to the car ahead at this sample's speed (as the server measures traffic). */
+export const aheadSeconds = (s: Sample) => (s.aheadM === null || s.aheadM === undefined ? null : s.aheadM / Math.max(s.speed / 3.6, 10));
+
+export function sampleExtra(s: Sample): Cell[] {
+  const positioned = !!s.pos;
+  const ahead = aheadSeconds(s);
+  return [
+    positioned ? s.pos : null, positioned ? s.gapMs : null, s.aheadM, ahead === null ? null : Math.round(ahead * 100) / 100,
+    s.x, s.y, s.z, s.ot, s.aero,
+  ];
 }
 
 /** Every sample of the given laps (about one every 4 m), one row each, labelled per lap. */
