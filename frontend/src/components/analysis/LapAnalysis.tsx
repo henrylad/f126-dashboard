@@ -10,6 +10,7 @@ import { LapRail, type Filter } from './LapRail.tsx';
 import { Verdict } from './Verdict.tsx';
 import { CompareChart, type Compared } from './CompareChart.tsx';
 import { MiniCompare } from './MiniCompare.tsx';
+import { LineCompare } from './LineCompare.tsx';
 import { EnergyCompare } from './EnergyCompare.tsx';
 import { LapTable } from './LapTable.tsx';
 import { download } from '../../lib/csv.ts';
@@ -193,6 +194,10 @@ export function LapAnalysis({ snap, store }: { snap: Snapshot; store: LapView })
             zones={verdict?.losses ?? []} activeZone={activeZone}
             range={range} zoomed={zoom !== null} onZoom={(r) => { setActiveZone(null); zoomTo(r); }}
           />
+        </section>
+
+        <section className="a-section" aria-labelledby="h-line">
+          <LineCompare headingId="h-line" laps={compared} refLap={refLap} range={range} len={len} outline={store.outline} />
         </section>
 
         <section className="a-section" aria-labelledby="h-minis">
