@@ -63,6 +63,18 @@ public readonly record struct FrameSample
     public bool Overtake { get; init; }
     public byte Aero { get; init; }
 
+    // Settings you change while driving, and the flag you are shown
+    /// <summary>Front brake bias, %.</summary>
+    public byte BrakeBias { get; init; }
+    /// <summary>0 lean, 1 standard, 2 rich, 3 max.</summary>
+    public byte FuelMix { get; init; }
+    /// <summary>0 off, 1 medium, 2 full.</summary>
+    public byte TractionControl { get; init; }
+    public bool Abs { get; init; }
+    public bool PitLimiter { get; init; }
+    /// <summary>-1 unknown, 0 none, 1 green, 2 blue, 3 yellow.</summary>
+    public sbyte Flag { get; init; }
+
     // Per wheel
     /// <summary>Slip ratio, %; positive = wheelspin, negative = locking.</summary>
     public Wheel4 Slip { get; init; }

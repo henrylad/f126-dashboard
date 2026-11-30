@@ -81,6 +81,7 @@ public class SimulatedRaceTests
         Assert.True(d.BrakeTemp.RL > 0);
         Assert.True(d.HarvestedLapJ >= 0);
         Assert.InRange(d.WheelSpeed.RL, d.Speed * 0.9, d.Speed * 1.1);
+        Assert.Equal((55, 1), (d.BrakeBias, d.FuelMix));
         Assert.True(d.LatForce.FL != 0 || d.LongForce.FL != 0);
     }
 
