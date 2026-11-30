@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { crc32, zip } from './zip.ts';
+import { crc32, zip, zipDeflated } from './zip.ts';
 import { unzip } from './testZip.ts';
 
 describe('crc32', () => {
@@ -16,3 +16,12 @@ describe('zip', () => {
   });
 });
 
+describe('zipDeflated', () => {
+  it('deflates large files and stores tiny ones, and both read back', async () => {
+    const big = Array.from({ length: 2000 }, (_, i) => `L7,${i * 1.5},287.5,1,0,7`).join('\n');
+    const files = { 'frames.csv': big, 'tiny.txt': 'x' };
+    const bytes = await zipDeflated(Object.entries(files).map(([name, text]) => ({ name, text })));
+    expect(unzip(bytes)).toEqual(files);
+    expect(bytes.length).toBeLessThan(big.length / 3);
+  });
+});

@@ -6,7 +6,7 @@ import type { LapView } from '../laps/lapView.ts';
 import { LAP_EXTRA_HEADER, SAMPLE_EXTRA_HEADER, lapExtra, sampleExtra, toCsv, type Cell } from './csv.ts';
 import { code } from './format.ts';
 import { ACTUAL_TO_LABEL, SESSION_TYPES, WEATHER, team, trackName } from './meta.ts';
-import { zip } from './zip.ts';
+import { zip, zipDeflated } from './zip.ts';
 
 const COMPOUNDS: Record<number, string> = { 16: 'soft', 17: 'medium', 18: 'hard', 7: 'inter', 8: 'wet' };
 const ERS_MODE = ['none', 'medium', 'hotlap', 'boost'];
@@ -154,7 +154,8 @@ export async function fetchSessionExport(snap: Snapshot, store: LapView, get: ty
   ]);
   // A session change between the dashboard's laps and this request would mix two sessions.
   const sameSession = field && field.sessionUid === store.sessionUid;
-  return sessionExport(snap, store, now, sameSession ? field : null, sameSession ? frames : null);
+  const { name, files } = sessionFiles(snap, store, now, sameSession ? field : null, sameSession ? frames : null);
+  return { name, data: await zipDeflated(files, now) };
 }
 
 /**
@@ -165,6 +166,14 @@ export async function fetchSessionExport(snap: Snapshot, store: LapView, get: ty
 export function sessionExport(
   snap: Snapshot, store: LapView, now = new Date(), field?: SessionField | null, frames?: string | null,
 ): { name: string; data: Uint8Array<ArrayBuffer> } {
+  const { name, files } = sessionFiles(snap, store, now, field, frames);
+  return { name, data: zip(files, now) };
+}
+
+/** The export's files and the ZIP's name. */
+function sessionFiles(
+  snap: Snapshot, store: LapView, now: Date, field?: SessionField | null, frames?: string | null,
+): { name: string; files: { name: string; text: string }[] } {
   const s = snap.session;
   const p = snap.player;
   const car = (idx: number) => snap.cars.find((c) => c.idx === idx);
@@ -311,7 +320,7 @@ export function sessionExport(
 
   const track = s ? trackName(s.trackId).toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'session';
   const stamp = now.toISOString().slice(0, 16).replace('T', '_').replace(':', '-');
-  return { name: `pitwall-${track}-${stamp}.zip`, data: zip(files, now) };
+  return { name: `pitwall-${track}-${stamp}.zip`, files };
 }
 
 const README = `Pit Wall session export
