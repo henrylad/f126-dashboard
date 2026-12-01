@@ -181,14 +181,19 @@ internal sealed class LapArchive(MiniSectorTimer minis)
             : !f.FromLine ? LapKind.Partial
             : f.Invalid || f.Flashback || !finished || r.Current[0].D >= 200 ? LapKind.Invalid
             : LapKind.Timed;
+        var id = ++_lapSeq;
+        var timeMs = finished ? car.LastLapMs : Math.Round(prev.T);
+        var newBest = kind == LapKind.Timed && timeMs > 0 && (r.Best is null || timeMs < r.Best.TimeMs);
+        // Other drivers only keep their fastest lap: don't summarise one that is dropped anyway.
+        if (!car.IsPlayer && !newBest) return;
 
         var lap = LapSummary.Summarise(r.Current, new LapContext
         {
-            Id = ++_lapSeq,
+            Id = id,
             CarIdx = car.Idx,
             Number = prev.Lap,
             Kind = kind,
-            TimeMs = finished ? car.LastLapMs : Math.Round(prev.T),
+            TimeMs = timeMs,
             TrackLength = session.TrackLength,
             Sector2Start = session.Sector2Start,
             Sector3Start = session.Sector3Start,
@@ -229,7 +234,7 @@ internal sealed class LapArchive(MiniSectorTimer minis)
             };
         }
 
-        if (kind == LapKind.Timed && lap.TimeMs > 0 && (r.Best is null || lap.TimeMs < r.Best.TimeMs))
+        if (newBest)
         {
             r.Best = lap;
             if (!car.IsPlayer)
