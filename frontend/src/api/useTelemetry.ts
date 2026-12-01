@@ -38,6 +38,16 @@ export function useTelemetry() {
     let ws: WebSocket | null = null;
     let retry: ReturnType<typeof setTimeout>;
     let closed = false;
+    // Rendering is decoupled from the socket: every tick is recorded, but the dashboard
+    // redraws at most once per display frame with the newest one, and not at all while
+    // the page can't be seen (a background tab, or behind the game: browsers pause
+    // animation frames then). It catches up in one render when it is shown again.
+    let frame = 0;
+    let newest: Snapshot | null = null;
+    const render = () => {
+      frame = 0;
+      setSnap(newest);
+    };
     const connect = () => {
       const proto = location.protocol === 'https:' ? 'wss' : 'ws';
       ws = new WebSocket(`${proto}://${location.host}/ws`);
@@ -58,7 +68,8 @@ export function useTelemetry() {
         restoreKept(s, msg.kept, known);
         history.current.push(s);
         if (s.session && s.player && s.session.uid === store.current.sessionUid) held.current = s;
-        setSnap(s);
+        newest = s;
+        if (!frame) frame = requestAnimationFrame(render);
       };
       ws.onclose = () => {
         setConnected(false);
@@ -69,6 +80,7 @@ export function useTelemetry() {
     return () => {
       closed = true;
       clearTimeout(retry);
+      cancelAnimationFrame(frame);
       ws?.close();
     };
   }, []);
