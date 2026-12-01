@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KeptPart, PreviousSessionInfo, ServerMessage, Snapshot } from './types.ts';
 import { LapView } from '../laps/lapView.ts';
+import { TelemetryHistory } from '../components/telemetry/history.ts';
 
 /** The parts of the snapshot a tick may leave out, as last received. */
 interface Known { session: Snapshot['session']; events: Snapshot['events']; setup: SetupOf; tyreSets: TyreSetsOf }
@@ -28,6 +29,8 @@ export function useTelemetry() {
   const [connected, setConnected] = useState(false);
   const [previous, setPrevious] = useState<PreviousSessionInfo | null>(null);
   const store = useRef(new LapView());
+  /** Your car over the last two minutes for the Telemetry tab, recorded whichever tab is shown. */
+  const history = useRef(new TelemetryHistory());
   /** The last snapshot with a session and your car, of the session the lap store holds. */
   const held = useRef<Snapshot | null>(null);
 
@@ -53,6 +56,7 @@ export function useTelemetry() {
         store.current.applyDelta(msg.laps);
         const s = msg.snapshot;
         restoreKept(s, msg.kept, known);
+        history.current.push(s);
         if (s.session && s.player && s.session.uid === store.current.sessionUid) held.current = s;
         setSnap(s);
       };
@@ -72,6 +76,7 @@ export function useTelemetry() {
   return {
     snap,
     store: store.current,
+    history: history.current,
     connected,
     /** The last full snapshot of the current lap store's session; stays when the game stops sending or moves on. */
     held: held.current,

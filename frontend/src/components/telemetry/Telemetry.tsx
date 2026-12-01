@@ -1,10 +1,10 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { ERS_MAX_J, type PlayerDetail, type Snapshot } from '../../api/types.ts';
 import type { LapView } from '../../laps/lapView.ts';
 import { delta as fmtDelta, lapTime } from '../../lib/format.ts';
 import { download, stamp, windowCsv } from '../../lib/csv.ts';
 import { ENERGY, ERS_MODES } from '../../lib/meta.ts';
-import { TelemetryHistory } from './history.ts';
+import type { TelemetryHistory } from './history.ts';
 import { CHANNEL_DEFS, RollingChart } from './RollingChart.tsx';
 import { EnergySection, EnergyPerLap } from './EnergySection.tsx';
 import { ChassisSection } from './ChassisSection.tsx';
@@ -27,11 +27,9 @@ function save(key: string, value: unknown) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* per-browser convenience only */ }
 }
 
-export function Telemetry({ snap, store }: { snap: Snapshot; store: LapView }) {
+/** @param history Your car's recent telemetry, recorded as ticks arrive. */
+export function Telemetry({ snap, store, history }: { snap: Snapshot; store: LapView; history: TelemetryHistory }) {
   const p = snap.player!;
-  const history = useRef(new TelemetryHistory()).current;
-  // Idempotent: a snapshot without a newer session time is ignored.
-  history.push(snap);
 
   const [windowS, setWindowS] = useState<number>(() => {
     const w = load(WINDOW_KEY, 30);
