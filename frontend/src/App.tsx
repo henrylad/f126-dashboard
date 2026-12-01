@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import { useTelemetry } from './api/useTelemetry.ts';
 import { Header } from './components/Header.tsx';
 import { TimingTower } from './components/TimingTower.tsx';
@@ -68,30 +68,44 @@ export function App() {
         <Setup connected={connected} />
       ) : (
         <>
-        {/* Every tab stays mounted so selections, scroll and the telemetry buffer survive switching. */}
-        <div className="tab-body" hidden={tab !== 'laps'}><LapAnalysis snap={snap} store={store} previous={previous} /></div>
-        <div className="tab-body" hidden={tab !== 'telemetry'}><Telemetry snap={snap} store={store} history={history} /></div>
+        {/* Every tab stays mounted so selections and scroll survive switching; only the shown one renders. */}
+        <div className="tab-body" hidden={tab !== 'laps'}>
+          <Pane shown={tab === 'laps'}><LapAnalysis snap={snap} store={store} previous={previous} /></Pane>
+        </div>
+        <div className="tab-body" hidden={tab !== 'telemetry'}>
+          <Pane shown={tab === 'telemetry'}><Telemetry snap={snap} store={store} history={history} /></Pane>
+        </div>
         <main className="main" hidden={tab !== 'live'}>
-          <div className="col">
-            <TimingTower cars={snap.cars} sessionType={snap.session.sessionType} />
-          </div>
-          <div className="center">
-            <TrackMap snap={snap} store={store} />
-            <Traces snap={snap} store={store} />
-          </div>
-          <div className="col scroll right">
-            <Cockpit p={snap.player} />
-            <Energy p={snap.player} />
-            <Tyres p={snap.player} />
-            <Damage p={snap.player} />
-            <Feed snap={snap} />
-          </div>
+          <Pane shown={tab === 'live'}>
+            <div className="col">
+              <TimingTower cars={snap.cars} sessionType={snap.session.sessionType} />
+            </div>
+            <div className="center">
+              <TrackMap snap={snap} store={store} />
+              <Traces snap={snap} store={store} />
+            </div>
+            <div className="col scroll right">
+              <Cockpit p={snap.player} />
+              <Energy p={snap.player} />
+              <Tyres p={snap.player} />
+              <Damage p={snap.player} />
+              <Feed snap={snap} />
+            </div>
+          </Pane>
         </main>
         </>
       )}
     </div>
   );
 }
+
+/**
+ * A tab's content. A hidden tab doesn't re-render on new ticks: it keeps what it last
+ * showed, and catches up in one render when it is shown again.
+ */
+const Pane = memo(function Pane({ children }: { shown: boolean; children: ReactNode }) {
+  return <>{children}</>;
+}, (_, next) => !next.shown);
 
 function Setup({ connected }: { connected: boolean }) {
   return (
