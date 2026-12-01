@@ -30,7 +30,8 @@ public sealed record PreviousSession(LapHistory Laps, Snapshot Held);
 /// <summary>The live snapshot plus what changed in the lap history, ~30 times a second.</summary>
 public sealed record TickMessage(Snapshot Snapshot, LapDelta Laps) : ServerMessage;
 
-[JsonSourceGenerationOptions(JsonSerializerDefaults.Web, NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals)]
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web, NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
+    Converters = [typeof(FloatPrecisionDoubleConverter)])]
 [JsonSerializable(typeof(ServerMessage))]
 [JsonSerializable(typeof(Lap))]
 [JsonSerializable(typeof(SessionField))]
