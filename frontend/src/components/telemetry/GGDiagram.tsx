@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { C, observeSize } from '../../lib/chart.ts';
+import { C, observeSize, prepareCanvas } from '../../lib/chart.ts';
 import type { TelemetryHistory } from './history.ts';
 
 const MONO = '"Geist Mono Variable", ui-monospace, monospace';
@@ -18,13 +18,8 @@ export function GGDiagram({ history, end }: { history: TelemetryHistory; end: nu
   useEffect(() => {
     const el = canvas.current;
     if (!el || !size.w) return;
-    const dpr = window.devicePixelRatio || 1;
     const w = size.w, h = size.h;
-    el.width = w * dpr;
-    el.height = h * dpr;
-    const g = el.getContext('2d')!;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, w, h);
+    const g = prepareCanvas(el, w, h);
 
     const all = history.samples;
     let i0 = all.length;

@@ -77,14 +77,30 @@ export function layoutPanels<K extends string>(shares: [K, string, number][], to
   return { panels, bottom: y - gap };
 }
 
-/** Sizes the canvas for the device pixel ratio and returns a cleared frame. */
-export function beginFrame(el: HTMLCanvasElement, width: number, height: number, len: number, margin: Frame['margin'], range: Range = { from: 0, to: len }): Frame {
+/**
+ * Sizes the canvas for the device pixel ratio and returns a cleared 2D context with
+ * default state, scaled to CSS pixels. Assigning a canvas's size reallocates its
+ * bitmap even when the size is the same, so that only happens when it changes;
+ * otherwise the context is reset, which is far cheaper thirty times a second.
+ */
+export function prepareCanvas(el: HTMLCanvasElement, width: number, height: number): CanvasRenderingContext2D {
   const dpr = window.devicePixelRatio || 1;
-  el.width = width * dpr;
-  el.height = height * dpr;
+  const w = Math.floor(width * dpr), h = Math.floor(height * dpr);
   const g = el.getContext('2d')!;
+  if (el.width !== w || el.height !== h || typeof g.reset !== 'function') {
+    el.width = w;
+    el.height = h;
+  } else {
+    g.reset();
+  }
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, width, height);
+  return g;
+}
+
+/** Sizes the canvas for the device pixel ratio and returns a cleared frame. */
+export function beginFrame(el: HTMLCanvasElement, width: number, height: number, len: number, margin: Frame['margin'], range: Range = { from: 0, to: len }): Frame {
+  const g = prepareCanvas(el, width, height);
   g.font = `500 11px ${SANS}`;
   const plotW = width - margin.l - margin.r;
   const span = Math.max(1, range.to - range.from);

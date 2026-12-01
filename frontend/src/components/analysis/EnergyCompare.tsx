@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ENERGY } from '../../lib/meta.ts';
 import { energyBins } from '../../lib/energy.ts';
-import { observeSize, type Range } from '../../lib/chart.ts';
+import { observeSize, prepareCanvas, type Range } from '../../lib/chart.ts';
 import type { Compared } from './CompareChart.tsx';
 
 /** Fine enough to stay crisp when the charts zoom to a corner. */
@@ -26,12 +26,7 @@ export function EnergyCompare({ headingId, laps, trackLength, range }: { heading
   useEffect(() => {
     const el = canvas.current;
     if (!el || !w) return;
-    const dpr = window.devicePixelRatio || 1;
-    el.width = w * dpr;
-    el.height = height * dpr;
-    const g = el.getContext('2d')!;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, w, height);
+    const g = prepareCanvas(el, w, height);
     const span = Math.max(1, range.to - range.from);
     const xOf = (d: number) => ((d - range.from) / span) * w;
     laps.forEach((_, row) => {
