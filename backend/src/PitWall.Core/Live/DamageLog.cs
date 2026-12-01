@@ -20,7 +20,9 @@ public sealed class DamageLog
     public const int Step = 2;
     public const int MaxEvents = 20_000;
 
-    private static readonly string[] Wheels = ["RL", "RR", "FL", "FR"];
+    // Per wheel, RL, RR, FL, FR; spelled out so a damage packet builds no strings.
+    private static readonly string[] TyreParts = ["tyre RL", "tyre RR", "tyre FL", "tyre FR"];
+    private static readonly string[] BrakeParts = ["brake RL", "brake RR", "brake FL", "brake FR"];
 
     private readonly List<DamageEvent> _events = [];
     /// <summary>The last logged value per car and part.</summary>
@@ -38,7 +40,7 @@ public sealed class DamageLog
     {
         for (var i = 0; i < PacketFormat.MaxCars; i++)
         {
-            var d = packet.Cars[i];
+            ref readonly var d = ref packet.Cars[i];
             void Part(string part, int value, int step = Step)
             {
                 var key = (i, part);
@@ -56,8 +58,8 @@ public sealed class DamageLog
             Part("sidepod", d.SidepodDamage);
             Part("gearbox", d.GearBoxDamage);
             Part("engine", d.EngineDamage);
-            for (var w = 0; w < 4; w++) Part($"tyre {Wheels[w]}", d.TyresDamage[w]);
-            for (var w = 0; w < 4; w++) Part($"brake {Wheels[w]}", d.BrakesDamage[w]);
+            for (var w = 0; w < 4; w++) Part(TyreParts[w], d.TyresDamage[w]);
+            for (var w = 0; w < 4; w++) Part(BrakeParts[w], d.BrakesDamage[w]);
             Part("drs fault", d.DrsFault ? 100 : 0, 1);
             Part("ers fault", d.ErsFault ? 100 : 0, 1);
             Part("engine blown", d.EngineBlown ? 100 : 0, 1);
