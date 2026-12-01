@@ -3,4 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\PitWall.Telemetry\PitWall.Telemetry.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PitWall.Core.Tests" />
+  </ItemGroup>
 </Project>
