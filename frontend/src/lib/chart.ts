@@ -174,11 +174,28 @@ export function drawChannelGrid(f: Frame, p: Panel<Channel>) {
   return yOf;
 }
 
+/**
+ * Every nth point, so the shown part of the lap draws about two points per pixel (plus
+ * the last point). A lap in progress arrives at the game's 60 Hz, thousands of points
+ * for a few hundred pixels; finer than that can't be seen, only paid for.
+ */
+export function thinned<T extends { d: number }>(f: Frame, pts: T[]): T[] {
+  const shown = Math.min(1, Math.max(0, (f.range.to - f.range.from) / (f.len || 1)));
+  const stride = Math.floor((pts.length * shown) / Math.max(1, f.plotW * 2));
+  if (stride < 2) return pts;
+  const out: T[] = [];
+  for (let i = 0; i < pts.length; i += stride) out.push(pts[i]);
+  if (out[out.length - 1] !== pts[pts.length - 1]) out.push(pts[pts.length - 1]);
+  return out;
+}
+
 export function drawSeries(
-  f: Frame, p: Panel<Channel>, samples: Sample[], colour: string,
+  f: Frame, p: Panel<Channel>, all: Sample[], colour: string,
   opts: { dashed?: boolean; fill?: boolean; width?: number; halo?: boolean } = {},
 ) {
-  if (samples.length < 2) return;
+  if (all.length < 2) return;
+  // Gear steps are drawn from every sample so no change is skipped.
+  const samples = CHANNELS[p.key].step ? all : thinned(f, all);
   const { g, xOf } = f;
   const ch = CHANNELS[p.key];
   const yOf = (v: number) => p.top + p.h - (v / ch.max) * p.h;
@@ -280,6 +297,7 @@ export function drawDeltaPanel(f: Frame, p: Panel, series: DeltaSeries[], range:
     g.restore();
     return;
   }
+  series = series.map((s) => ({ ...s, pts: thinned(f, s.pts) }));
   clipped(f, p.top, p.top + p.h, () => {
     for (const s of series) {
       if (!s.fill || s.pts.length < 2) continue;
