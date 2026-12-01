@@ -537,6 +537,8 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         var rows = new List<CarRow>(PacketFormat.MaxCars);
         var hasDamage = _damage.HasValue;
         var playerSlip = _motionEx.HasValue;
+        Span<double> ahead = stackalloc double[PacketFormat.MaxCars];
+        AheadOnTrack(laps, _session.HasValue ? In(in _session).TrackLength : 0, ahead);
 
         for (var i = 0; i < PacketFormat.MaxCars; i++)
         {
@@ -606,30 +608,37 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
                 SlipRear = i == playerIdx && playerSlip ? (mx.WheelSlipRatio[0] + mx.WheelSlipRatio[1]) / 2 * 100 : null,
                 SpeedTrapKmh = l.SpeedTrapFastestSpeed,
                 SpeedTrapLap = l.SpeedTrapFastestLap,
+                AheadM = double.IsNaN(ahead[i]) ? null : Math.Round(ahead[i], 1),
             });
         }
-        WithAhead(rows, _session.HasValue ? In(in _session).TrackLength : 0);
-        return [.. rows.OrderBy(r => r.Position)];
+        // By position, ties in car order.
+        rows.Sort(static (a, b) => a.Position != b.Position ? a.Position.CompareTo(b.Position) : a.Idx.CompareTo(b.Idx));
+        return rows;
     }
 
-    /// <summary>Fills in each on-track car's distance to the nearest car ahead on track.</summary>
-    private static void WithAhead(List<CarRow> rows, double trackLength)
+    /// <summary>
+    /// Each car's distance to the nearest car ahead on track, metres, by car index; NaN
+    /// in the pits, off track, or when no other car is on track.
+    /// </summary>
+    private static void AheadOnTrack(in LapDataPacket laps, double trackLength, Span<double> ahead)
     {
+        ahead.Fill(double.NaN);
         if (trackLength <= 0) return;
-        static bool OnTrack(CarRow r) => r.PitStatus == 0 && r.DriverStatus != 0 && r.ResultStatus == 2;
-        double Wrap(double d) => (d % trackLength + trackLength) % trackLength;
-        for (var i = 0; i < rows.Count; i++)
+        static bool OnTrack(in LapData l) => l.CarPosition != 0 && l.PitStatus == 0 && l.DriverStatus != 0 && l.ResultStatus == 2;
+        for (var i = 0; i < PacketFormat.MaxCars; i++)
         {
-            var me = rows[i];
+            ref readonly var me = ref laps.Cars[i];
             if (!OnTrack(me)) continue;
-            double? best = null;
-            foreach (var other in rows)
+            var best = double.NaN;
+            for (var k = 0; k < PacketFormat.MaxCars; k++)
             {
-                if (ReferenceEquals(other, me) || !OnTrack(other)) continue;
-                var gap = Wrap(other.LapDistance - me.LapDistance);
-                if (best is null || gap < best) best = gap;
+                ref readonly var other = ref laps.Cars[k];
+                if (k == i || !OnTrack(other)) continue;
+                var d = (double)other.LapDistance - me.LapDistance;
+                var gap = (d % trackLength + trackLength) % trackLength;
+                if (!(gap >= best)) best = gap;
             }
-            rows[i] = me with { AheadM = best is { } b ? Math.Round(b, 1) : null };
+            ahead[i] = best;
         }
     }
 
