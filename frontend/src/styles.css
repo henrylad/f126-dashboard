@@ -126,11 +126,18 @@ body {
   color: var(--text);
   white-space: nowrap;
 }
-.badge .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
-.badge.live .dot { background: var(--red); box-shadow: 0 0 0 0 rgba(248, 81, 73, 0.7); animation: pulse 1.6s infinite; }
+.badge .dot { position: relative; width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
+.badge.live .dot { background: var(--red); }
+/* The ring scales and fades: transform and opacity run on the compositor, so the
+   pulse never repaints the page (an animated box-shadow repaints every frame). */
+.badge.live .dot::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%;
+  background: rgba(248, 81, 73, 0.7);
+  animation: pulse 1.6s infinite;
+}
 .badge.warn { border-color: var(--yellow); color: var(--yellow); }
 .badge.sc { background: var(--yellow); color: #111; border-color: var(--yellow); }
-@keyframes pulse { 70% { box-shadow: 0 0 0 7px rgba(248, 81, 73, 0); } 100% { box-shadow: 0 0 0 0 rgba(248, 81, 73, 0); } }
+@keyframes pulse { 0% { transform: scale(1); opacity: 1; } 70% { transform: scale(3); opacity: 0; } 100% { transform: scale(3); opacity: 0; } }
 
 .banner {
   margin: 10px 10px 0;
@@ -550,7 +557,7 @@ body {
 .tyre-cell small { color: var(--dim); font-size: 11px; }
 
 @media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; animation: none !important; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
 }
 
 @media (max-width: 1180px) {
