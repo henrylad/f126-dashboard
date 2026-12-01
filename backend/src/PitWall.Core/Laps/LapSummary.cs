@@ -145,7 +145,10 @@ public static class LapSummary
     /// <summary>Keeps a sample every few metres (plus the last) with rounded values, to keep history small.</summary>
     private static List<Sample> Trim(IReadOnlyList<Sample> samples)
     {
-        var result = new List<Sample>();
+        // Sized up front: a kept sample is at least KeepEveryM past the one before, so the
+        // list never has to grow (and copy itself) on the way.
+        var span = samples.Count > 1 ? samples[^1].D - samples[0].D : 0;
+        var result = new List<Sample>((int)Math.Min(samples.Count, Math.Max(0, span) / KeepEveryM + 2));
         for (var i = 0; i < samples.Count; i++)
         {
             var s = samples[i];
