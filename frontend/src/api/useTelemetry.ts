@@ -1,6 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
-import type { PreviousSessionInfo, ServerMessage, Snapshot } from './types.ts';
+import type { KeptPart, PreviousSessionInfo, ServerMessage, Snapshot } from './types.ts';
 import { LapView } from '../laps/lapView.ts';
+
+/** The parts of the snapshot a tick may leave out, as last received. */
+interface Known { session: Snapshot['session']; events: Snapshot['events']; setup: SetupOf; tyreSets: TyreSetsOf }
+type SetupOf = NonNullable<Snapshot['player']>['setup'];
+type TyreSetsOf = NonNullable<Snapshot['player']>['tyreSets'];
+
+const unknown = (): Known => ({ session: null, events: [], setup: null, tyreSets: null });
+
+/** Puts back the parts the server left out because they haven't changed, and remembers the ones it sent. */
+export function restoreKept(s: Snapshot, kept: KeptPart[] | undefined, known: Known) {
+  for (const part of kept ?? []) {
+    if (part === 'session') s.session = known.session;
+    else if (part === 'events') s.events = known.events;
+    else if (part === 'player.setup' && s.player) s.player.setup = known.setup;
+    else if (part === 'player.tyreSets' && s.player) s.player.tyreSets = known.tyreSets;
+  }
+  if (s.session) known.session = s.session;
+  known.events = s.events;
+  if (s.player?.setup) known.setup = s.player.setup;
+  if (s.player?.tyreSets) known.tyreSets = s.player.tyreSets;
+}
 
 export function useTelemetry() {
   const [snap, setSnap] = useState<Snapshot | null>(null);
@@ -17,6 +38,8 @@ export function useTelemetry() {
     const connect = () => {
       const proto = location.protocol === 'https:' ? 'wss' : 'ws';
       ws = new WebSocket(`${proto}://${location.host}/ws`);
+      // The server sends a new connection everything again.
+      const known = unknown();
       ws.onopen = () => setConnected(true);
       ws.onmessage = (e) => {
         const msg: ServerMessage = JSON.parse(e.data);
@@ -29,6 +52,7 @@ export function useTelemetry() {
         }
         store.current.applyDelta(msg.laps);
         const s = msg.snapshot;
+        restoreKept(s, msg.kept, known);
         if (s.session && s.player && s.session.uid === store.current.sessionUid) held.current = s;
         setSnap(s);
       };

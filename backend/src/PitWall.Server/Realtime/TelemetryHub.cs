@@ -26,6 +26,11 @@ public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider 
     private Snapshot? _held;
     /// <summary>The same for the previous session, while the lap tracker still has its laps.</summary>
     private Snapshot? _previousHeld;
+    /// <summary>The rarely changing parts of the snapshot as last sent to the dashboards.</summary>
+    private SessionInfo? _sentSession;
+    private IReadOnlyList<FeedEvent>? _sentEvents;
+    private SetupInfo? _sentSetup;
+    private TyreSetsInfo? _sentTyreSets;
 
     public void Ingest(ReadOnlySpan<byte> packet)
     {
@@ -63,7 +68,7 @@ public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider 
             var delta = _laps.TakeDelta();
             if (snapshot.Session is { } session)
                 foreach (var lap in delta.AddedLaps) library.Save(lap, session);
-            if (_clients.Count > 0) Broadcast(new TickMessage(snapshot, delta));
+            if (_clients.Count > 0) Broadcast(TickMessage(snapshot, delta));
         }
     }
 
@@ -127,6 +132,11 @@ public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider 
         {
             client.TrySend(ServerMessageJsonContext.Serialize(HistoryMessage()));
             _clients.Add(client);
+            // The newcomer has none of the snapshot yet: the next tick sends all of it.
+            _sentSession = null;
+            _sentEvents = null;
+            _sentSetup = null;
+            _sentTyreSets = null;
             open = _clients.Count;
         }
         logger.DashboardConnected(open);
@@ -142,6 +152,40 @@ public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider 
             open = _clients.Count;
         }
         logger.DashboardDisconnected(open);
+    }
+
+    /// <summary>
+    /// A tick that leaves out the parts of the snapshot sent before and not changed
+    /// since. The aggregator builds each of them once per packet, so unchanged means
+    /// the very same object.
+    /// </summary>
+    private TickMessage TickMessage(Snapshot snapshot, LapDelta delta)
+    {
+        List<string>? kept = null;
+        var wire = snapshot;
+        if (snapshot.Session is { } session)
+        {
+            if (ReferenceEquals(session, _sentSession)) { (kept ??= []).Add("session"); wire = wire with { Session = null }; }
+            else _sentSession = session;
+        }
+        if (ReferenceEquals(snapshot.Events, _sentEvents)) { (kept ??= []).Add("events"); wire = wire with { Events = [] }; }
+        else _sentEvents = snapshot.Events;
+        if (snapshot.Player is { } player)
+        {
+            var wirePlayer = player;
+            if (player.Setup is { } setup)
+            {
+                if (ReferenceEquals(setup, _sentSetup)) { (kept ??= []).Add("player.setup"); wirePlayer = wirePlayer with { Setup = null }; }
+                else _sentSetup = setup;
+            }
+            if (player.TyreSets is { } sets)
+            {
+                if (ReferenceEquals(sets, _sentTyreSets)) { (kept ??= []).Add("player.tyreSets"); wirePlayer = wirePlayer with { TyreSets = null }; }
+                else _sentTyreSets = sets;
+            }
+            if (!ReferenceEquals(wirePlayer, player)) wire = wire with { Player = wirePlayer };
+        }
+        return new TickMessage(wire, delta, kept);
     }
 
     private LapHistory History() => _laps.History() with { SavedLaps = _saved };

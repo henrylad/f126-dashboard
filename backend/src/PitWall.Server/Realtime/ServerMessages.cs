@@ -28,7 +28,15 @@ public sealed record PreviousSessionInfo(string SessionUid, int TrackId, int Ses
 public sealed record PreviousSession(LapHistory Laps, Snapshot Held);
 
 /// <summary>The live snapshot plus what changed in the lap history, ~30 times a second.</summary>
-public sealed record TickMessage(Snapshot Snapshot, LapDelta Laps) : ServerMessage;
+/// <param name="Kept">
+/// Parts of the snapshot left out because they are the same as when last sent
+/// ("session", "events", "player.setup", "player.tyreSets"): the dashboard keeps using
+/// what it got then. They change a few times a minute but are a fifth of a tick.
+/// </param>
+public sealed record TickMessage(
+    Snapshot Snapshot,
+    LapDelta Laps,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Kept = null) : ServerMessage;
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
     Converters = [typeof(FloatPrecisionDoubleConverter)])]

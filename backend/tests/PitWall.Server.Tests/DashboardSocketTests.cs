@@ -44,6 +44,18 @@ public sealed class DashboardSocketTests(DashboardSocketTests.SimServer server) 
             Assert.Equal(25, laps.GetProperty("minis").GetArrayLength());
             Assert.True(laps.GetProperty("current").TryGetProperty("from", out _));
         }
+
+        // Parts that haven't changed since are left out of the next ticks and named in "kept".
+        var kept = new HashSet<string>();
+        for (var i = 0; i < 10 && !kept.Contains("session"); i++)
+        {
+            using var next = await ReceiveAsync(socket, ct);
+            if (!next.RootElement.TryGetProperty("kept", out var k)) continue;
+            foreach (var name in k.EnumerateArray()) kept.Add(name.GetString()!);
+            if (kept.Contains("session")) Assert.Equal(JsonValueKind.Null, next.RootElement.GetProperty("snapshot").GetProperty("session").ValueKind);
+        }
+        Assert.Contains("session", kept);
+        Assert.Contains("events", kept);
     }
 
     [Fact]

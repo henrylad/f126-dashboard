@@ -483,4 +483,10 @@ export type ServerMessage =
    * previous: the session before it, while it can still be exported.
    */
   | { type: 'history'; laps: LapHistory; held?: Snapshot | null; previous?: PreviousSessionInfo | null }
-  | { type: 'tick'; snapshot: Snapshot; laps: LapDelta };
+  /**
+   * kept: parts of the snapshot left out because they haven't changed since they were
+   * last sent ('session', 'events', 'player.setup', 'player.tyreSets'); use those.
+   */
+  | { type: 'tick'; snapshot: Snapshot; laps: LapDelta; kept?: KeptPart[] };
+
+export type KeptPart = 'session' | 'events' | 'player.setup' | 'player.tyreSets';
