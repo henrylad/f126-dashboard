@@ -20,11 +20,11 @@ public sealed class PacketIngestionService(
 
         try
         {
-            await foreach (var packet in source.ReadPacketsAsync(stoppingToken))
+            await source.RunAsync(packet =>
             {
-                hub.Ingest(packet.Span);
-                recorder?.Write(packet.Span);
-            }
+                hub.Ingest(packet);
+                recorder?.Write(packet);
+            }, stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {

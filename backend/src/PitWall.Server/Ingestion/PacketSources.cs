@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Sockets;
-using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Options;
 using PitWall.Server.Configuration;
 using PitWall.Server.Recording;
@@ -8,14 +7,14 @@ using PitWall.Simulator;
 
 namespace PitWall.Server.Ingestion;
 
+/// <summary>Handles one packet; its bytes are only valid during the call, as sources reuse one buffer.</summary>
+public delegate void PacketHandler(ReadOnlySpan<byte> packet);
+
 /// <summary>A stream of raw telemetry packets.</summary>
 public interface IPacketSource
 {
-    /// <summary>
-    /// Each packet is only valid until the next one is asked for: a source may reuse
-    /// one buffer for every packet.
-    /// </summary>
-    IAsyncEnumerable<ReadOnlyMemory<byte>> ReadPacketsAsync(CancellationToken ct);
+    /// <summary>Hands every packet to <paramref name="onPacket"/>, one at a time, until <paramref name="ct"/> fires.</summary>
+    Task RunAsync(PacketHandler onPacket, CancellationToken ct);
 }
 
 /// <summary>Live packets from the game.</summary>
@@ -27,21 +26,71 @@ public sealed class UdpPacketSource(IOptions<PitWallOptions> options, ILogger<Ud
     /// <summary>Larger than any packet the game sends (the biggest are about 1.5 KB).</summary>
     private const int MaxPacketBytes = 4096;
 
-    public async IAsyncEnumerable<ReadOnlyMemory<byte>> ReadPacketsAsync([EnumeratorCancellation] CancellationToken ct)
+    /// <summary>
+    /// Receives on a thread of its own, blocking until each packet arrives. The game sends
+    /// several hundred packets a second, and awaiting each one costs a wake-up of the
+    /// socket engine and a thread-pool hop every time: about five times the CPU of a
+    /// plain blocking receive.
+    /// </summary>
+    public Task RunAsync(PacketHandler onPacket, CancellationToken ct)
     {
         var endpoint = new IPEndPoint(IPAddress.Parse(options.Value.UdpHost), options.Value.UdpPort);
-        using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
-        socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-        socket.ReceiveBufferSize = ReceiveBufferBytes;
-        socket.Bind(endpoint);
+        var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        try
+        {
+            socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+            socket.ReceiveBufferSize = ReceiveBufferBytes;
+            socket.Bind(endpoint);
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
         logger.ListeningForTelemetry(endpoint);
 
-        // Hundreds of packets a second all land in this one buffer, so receiving allocates nothing.
-        var buffer = GC.AllocateUninitializedArray<byte>(MaxPacketBytes, pinned: true);
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                Receive(socket, onPacket, ct);
+                done.TrySetResult();
+            }
+#pragma warning disable CA1031 // Handed to the awaiting ingestion service, which stops the server as before.
+            catch (Exception e)
+#pragma warning restore CA1031
+            {
+                done.TrySetException(e);
+            }
+            finally
+            {
+                socket.Dispose();
+            }
+        })
+        { IsBackground = true, Name = "UDP telemetry" };
+        thread.Start();
+        return done.Task;
+    }
+
+    private static void Receive(Socket socket, PacketHandler onPacket, CancellationToken ct)
+    {
+        // Closing the socket is what wakes a blocked receive when the server stops.
+        using var stop = ct.Register(socket.Dispose);
+        // Every packet lands in this one buffer, so receiving allocates nothing.
+        var buffer = new byte[MaxPacketBytes];
         while (!ct.IsCancellationRequested)
         {
-            var length = await socket.ReceiveAsync(buffer, SocketFlags.None, ct);
-            yield return buffer.AsMemory(0, length);
+            int length;
+            try
+            {
+                length = socket.Receive(buffer);
+            }
+            catch (Exception e) when (e is ObjectDisposedException or SocketException && ct.IsCancellationRequested)
+            {
+                return;
+            }
+            onPacket(buffer.AsSpan(0, length));
         }
     }
 }
@@ -49,16 +98,16 @@ public sealed class UdpPacketSource(IOptions<PitWallOptions> options, ILogger<Ud
 /// <summary>Packets from the built-in race simulator, in real time.</summary>
 public sealed class SimulatorPacketSource(TimeProvider time, ILogger<SimulatorPacketSource> logger) : IPacketSource
 {
-    public async IAsyncEnumerable<ReadOnlyMemory<byte>> ReadPacketsAsync([EnumeratorCancellation] CancellationToken ct)
+    public async Task RunAsync(PacketHandler onPacket, CancellationToken ct)
     {
         var sim = new RaceSimulator();
         logger.SimulatorRunning();
-        foreach (var packet in sim.Start()) yield return packet;
+        foreach (var packet in sim.Start()) onPacket(packet);
 
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1.0 / RaceSimulator.TickHz), time);
         while (await timer.WaitForNextTickAsync(ct))
         {
-            foreach (var packet in sim.Tick()) yield return packet;
+            foreach (var packet in sim.Tick()) onPacket(packet);
         }
     }
 }
@@ -66,7 +115,7 @@ public sealed class SimulatorPacketSource(TimeProvider time, ILogger<SimulatorPa
 /// <summary>Packets from a recording, at their original pace, looping forever.</summary>
 public sealed class ReplayPacketSource(IOptions<PitWallOptions> options, TimeProvider time, ILogger<ReplayPacketSource> logger) : IPacketSource
 {
-    public async IAsyncEnumerable<ReadOnlyMemory<byte>> ReadPacketsAsync([EnumeratorCancellation] CancellationToken ct)
+    public async Task RunAsync(PacketHandler onPacket, CancellationToken ct)
     {
         var path = options.Value.ReplayPath!;
         var packets = await RecordingFile.ReadAllAsync(path, ct);
@@ -80,7 +129,7 @@ public sealed class ReplayPacketSource(IOptions<PitWallOptions> options, TimePro
             {
                 var wait = TimeSpan.FromMilliseconds(packet.AtMs) - time.GetElapsedTime(start);
                 if (wait > TimeSpan.Zero) await Task.Delay(wait, time, ct);
-                yield return packet.Data;
+                onPacket(packet.Data);
             }
         }
     }
