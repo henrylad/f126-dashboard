@@ -31,6 +31,13 @@ export class LapView {
   private others = new Map<number, Lap>();
   /** Deltas are only meaningful on top of a history. */
   private loaded = false;
+  /** Lowest index of `current` changed since the delta trace was last brought up to date. */
+  private changedFrom = 0;
+  /**
+   * The delta trace so far, against `ref`, and for each sample of the current lap how
+   * many points came before it, so a flashback can cut the trace back to where it was.
+   */
+  private trace: { ref: Lap | null; pts: { d: number; ms: number }[]; cut: number[] } = { ref: null, pts: [], cut: [] };
 
   get lastLap(): Lap | null { return this.laps.at(-1) ?? null; }
   get bestLap(): Lap | null { return this.laps.find((l) => l.id === this.bestLapId) ?? null; }
@@ -52,6 +59,7 @@ export class LapView {
     this.minis = h.minis;
     this.lastMinis = h.lastMinis;
     this.current = h.current;
+    this.changedFrom = 0;
     this.savedLaps = h.savedLaps ?? [];
     this.loaded = true;
     this.version++;
@@ -68,6 +76,7 @@ export class LapView {
 
     // Components redraw on every snapshot, so these are updated in place.
     this.current.length = Math.min(d.current.from, this.current.length);
+    this.changedFrom = Math.min(this.changedFrom, this.current.length);
     this.current.push(...d.current.samples);
 
     if (d.removedLapIds.length || d.addedLaps.length) {
@@ -93,15 +102,33 @@ export class LapView {
     return t === null ? null : cur.t - t;
   }
 
-  /** Delta to the best lap along the whole current lap, for plotting. */
+  /**
+   * Delta to the best lap along the whole current lap, for plotting. Kept up to date
+   * incrementally: a tick adds a sample or two to a lap of thousands. The array is
+   * reused, so read it before the next call.
+   */
   deltaTrace(): { d: number; ms: number }[] {
-    const ref = this.bestLap?.samples;
-    if (!ref || ref.length < 2) return [];
-    const out: { d: number; ms: number }[] = [];
-    for (const sm of this.current) {
-      const t = interpolate(ref, sm.d, 't');
-      if (t !== null) out.push({ d: sm.d, ms: sm.t - t });
+    const best = this.bestLap;
+    const tr = this.trace;
+    if (tr.ref !== best || !best || best.samples.length < 2) {
+      tr.ref = best;
+      tr.pts.length = 0;
+      tr.cut.length = 0;
+      if (!best || best.samples.length < 2) return tr.pts;
     }
-    return out;
+    const keep = Math.min(this.changedFrom, tr.cut.length);
+    if (keep < tr.cut.length) {
+      tr.pts.length = tr.cut[keep];
+      tr.cut.length = keep;
+    }
+    this.changedFrom = Infinity;
+    const ref = best.samples;
+    for (let i = tr.cut.length; i < this.current.length; i++) {
+      tr.cut.push(tr.pts.length);
+      const sm = this.current[i];
+      const t = interpolate(ref, sm.d, 't');
+      if (t !== null) tr.pts.push({ d: sm.d, ms: sm.t - t });
+    }
+    return tr.pts;
   }
 }
