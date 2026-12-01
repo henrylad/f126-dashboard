@@ -14,9 +14,9 @@ public static class CornersCsv
         IReadOnlyList<(Lap Lap, IReadOnlyList<FrameSample>? Frames)> Mine,
         IReadOnlyList<(Lap Lap, IReadOnlyList<FrameSample>? Frames)> Field,
         double TrackLength,
-        Func<int, string> NameOf);
+        DriverLabels Drivers);
 
-    private sealed record Measured(string Driver, Lap Lap, IReadOnlyList<CornerMetrics?> Metrics);
+    private sealed record Measured(bool Mine, Lap Lap, IReadOnlyList<CornerMetrics?> Metrics);
 
     public static readonly string[] Header =
     [
@@ -39,32 +39,34 @@ public static class CornersCsv
         if (reference.Lap is null) return ([string.Join(',', Header)], [string.Join(',', SummaryHeader)]);
 
         var corners = CornerFinder.Find(TracePoint.Of(reference.Lap, reference.Frames), input.TrackLength);
-        Measured Measure(string driver, (Lap Lap, IReadOnlyList<FrameSample>? Frames) l)
+        Measured Measure(bool mine, (Lap Lap, IReadOnlyList<FrameSample>? Frames) l)
         {
             var trace = TracePoint.Of(l.Lap, l.Frames);
-            return new Measured(driver, l.Lap, [.. corners.Select(c => CornerMeasure.Measure(c, trace))]);
+            return new Measured(mine, l.Lap, [.. corners.Select(c => CornerMeasure.Measure(c, trace))]);
         }
-        var measured = input.Mine.Select(l => Measure("", l))
-            .Concat(input.Field.Select(l => Measure(input.NameOf(l.Lap.CarIdx), l))).ToList();
+        var measured = input.Mine.Select(l => Measure(true, l))
+            .Concat(input.Field.Select(l => Measure(false, l))).ToList();
         var refMetrics = measured.First(m => m.Lap.Id == reference.Lap.Id).Metrics;
 
         var rows = new List<string> { string.Join(',', Header) };
         foreach (var m in measured)
         {
-            var label = m.Driver.Length == 0 ? $"L{m.Lap.Number}" : $"{m.Driver} L{m.Lap.Number}";
+            // Named and labelled like every other file of the export, so they join on driver and lap.
+            var driver = input.Drivers.NameOf(m.Lap.CarIdx);
+            var label = m.Mine ? $"L{m.Lap.Number}" : input.Drivers.LapLabel(m.Lap.CarIdx, m.Lap.Number);
             for (var k = 0; k < corners.Count; k++)
             {
                 if (m.Metrics[k] is not { } x) continue;
                 var c = corners[k];
                 var delta = x.StretchMs - refMetrics[k]?.StretchMs;
-                rows.Add(Row(m.Driver, label, m.Lap.Number, m.Lap.Kind.ToString().ToLowerInvariant(), m.Lap.TimeMs, c.Number, c.Direction, c.EntryM, c.ExitM,
+                rows.Add(Row(driver, label, m.Lap.Number, m.Lap.Kind.ToString().ToLowerInvariant(), m.Lap.TimeMs, c.Number, c.Direction, c.EntryM, c.ExitM,
                     x.BrakeM, x.BrakePeak, x.LiftM, x.ApexM, x.MinKmh, x.ApexGear, x.ThrottleOnM, x.ExitKmh,
                     x.CornerMs, x.StretchMs, delta, x.BalanceEntry, x.BalanceMid, x.BalanceExit));
             }
         }
 
         // Consistency and the theoretical best come from your timed laps only.
-        var timed = measured.Where(m => m.Driver.Length == 0 && m.Lap.Kind == LapKind.Timed).Select(m => (m.Lap.Number, m.Metrics)).ToList();
+        var timed = measured.Where(m => m.Mine && m.Lap.Kind == LapKind.Timed).Select(m => (m.Lap.Number, m.Metrics)).ToList();
         var summaries = CornerSummaries.Of(corners, timed);
         var summary = new List<string> { string.Join(',', SummaryHeader) };
         foreach (var s in summaries)

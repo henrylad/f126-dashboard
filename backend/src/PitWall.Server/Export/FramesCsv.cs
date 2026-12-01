@@ -36,15 +36,18 @@ public static class FramesCsv
     private static readonly string[] Flags = ["none", "green", "blue", "yellow"];
 
     /// <summary>The header line, then one line per frame of each lap, in lap order.</summary>
-    /// <param name="driverOf">For other drivers' laps: their name, written in a leading driver column and the lap label.</param>
-    public static IEnumerable<string> Lines(IEnumerable<(Lap Lap, IReadOnlyList<FrameSample> Frames)> laps, Func<Lap, string>? driverOf = null)
+    /// <param name="drivers">
+    /// For other drivers' laps: who drove each car, written in a leading driver column, and
+    /// the lap labels the rest of the export uses ("ALO L5").
+    /// </param>
+    public static IEnumerable<string> Lines(IEnumerable<(Lap Lap, IReadOnlyList<FrameSample> Frames)> laps, DriverLabels? drivers = null)
     {
-        yield return driverOf is null ? string.Join(',', Header) : "driver," + string.Join(',', Header);
+        yield return drivers is null ? string.Join(',', Header) : "driver," + string.Join(',', Header);
         var line = new StringBuilder(1024);
         foreach (var (lap, frames) in laps)
         {
-            var driver = driverOf?.Invoke(lap);
-            var label = driver is null ? $"L{lap.Number}" : $"{driver} L{lap.Number}";
+            var driver = drivers?.NameOf(lap.CarIdx);
+            var label = drivers is null ? $"L{lap.Number}" : drivers.LapLabel(lap.CarIdx, lap.Number);
             var prefix = (driver is null ? "" : Quote(driver) + ",") + $"{Quote(label)},{lap.Number},{Kind(lap.Kind)},";
             // Only your car sends extended motion; on other laps those columns stay empty rather than zero.
             var motion = frames.Any(f => f.SlipAngle != default || f.Slip != default);

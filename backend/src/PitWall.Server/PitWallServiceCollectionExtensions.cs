@@ -79,8 +79,8 @@ public static class PitWallServiceCollectionExtensions
         // Every other driver's fastest lap at the game's full rate, with a driver column.
         group.MapGet("/field_frames.csv", async (HttpContext context, TelemetryHub hub, string? session) =>
         {
-            var (laps, nameOf) = hub.FieldFrames(session);
-            await WriteLinesAsync(context, FramesCsv.Lines(laps, lap => nameOf(lap.CarIdx)));
+            var (laps, labels) = hub.FieldFrames(session);
+            await WriteLinesAsync(context, FramesCsv.Lines(laps, labels));
         });
         // The corners found on your fastest lap, and how every lap took each of them.
         group.MapGet("/corners.csv", (HttpContext context, TelemetryHub hub, string? session) =>

@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using PitWall.Core.Live;
 using PitWall.Server.Configuration;
+using PitWall.Server.Export;
 using PitWall.Server.Realtime;
 using PitWall.Server.Storage;
 using PitWall.Simulator;
@@ -59,10 +60,11 @@ public sealed class SessionChangeTests
         Assert.NotEmpty(previous.Laps.DriverBests);
 
         // Other drivers' fastest laps at full rate, named as they were in that session.
-        var (field, nameOf) = hub.FieldFrames(ended.SessionUid);
+        var (field, drivers) = hub.FieldFrames(ended.SessionUid);
         Assert.Equal(previous.Laps.DriverBests.Count, field.Count);
         Assert.All(field, f => Assert.True(f.Frames.Count > 1000));
-        Assert.DoesNotContain("Car ", nameOf(field[0].Lap.CarIdx));
+        Assert.DoesNotContain("Car ", drivers.NameOf(field[0].Lap.CarIdx));
+        Assert.Equal(field.Count, field.Select(f => drivers.LapLabel(f.Lap.CarIdx, f.Lap.Number)).Distinct().Count());
         Assert.Empty(hub.FieldFrames().Laps);
     }
 
@@ -72,15 +74,19 @@ public sealed class SessionChangeTests
         var hub = Hub();
         Drive(hub, new RaceSimulator(new Random(1)), seconds: 200);
 
-        var (corners, summary) = Export.CornersCsv.Build(hub.Corners());
+        var (corners, summary) = CornersCsv.Build(hub.Corners());
 
         static Dictionary<string, string> Row(string header, string line) =>
             header.Split(',').Zip(line.Split(',')).ToDictionary(p => p.First, p => p.Second);
         var rows = corners.Skip(1).Select(l => Row(corners[0], l)).ToList();
         Assert.NotEmpty(rows);
         // The reference lap is your fastest: it has no delta to itself.
-        Assert.Contains(rows, r => r["driver"] == "" && r["stretch_delta_ms"] == "0");
-        Assert.Contains(rows, r => r["driver"] != "" && r["lap"].StartsWith(r["driver"], StringComparison.Ordinal));
+        Assert.Contains(rows, r => r["driver"] == "VERSTAPPEN" && r["lap"].StartsWith('L') && r["stretch_delta_ms"] == "0");
+        // Other drivers' laps carry the labels field_frames.csv and the dashboard's files use.
+        var (field, drivers) = hub.FieldFrames();
+        var labels = field.Select(f => drivers.LapLabel(f.Lap.CarIdx, f.Lap.Number)).ToHashSet();
+        Assert.Contains(rows, r => r["driver"] != "VERSTAPPEN" && labels.Contains(r["lap"]) && r["lap"].StartsWith(DriverLabels.Code(r["driver"]) + " L", StringComparison.Ordinal));
+        Assert.All(rows.Where(r => r["driver"] != "VERSTAPPEN"), r => Assert.Contains(r["lap"], labels));
         Assert.Contains(rows, r => r["balance_apex_deg"] != "");
         var best = Row(summary[0], summary[^1]);
         Assert.Equal("theoretical best", best["corner"]);

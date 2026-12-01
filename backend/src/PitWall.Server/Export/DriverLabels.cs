@@ -1,0 +1,65 @@
+using System.Globalization;
+using System.Text;
+
+namespace PitWall.Server.Export;
+
+/// <summary>
+/// Who drove each car of a session and how their laps are labelled, the same way the
+/// dashboard labels them in the files it builds (frontend/src/lib/driverLabels.ts), so
+/// every file of an export can be joined on its lap column. Your laps are "L7"; another
+/// driver's are their three-letter code and the lap, "ALO L5". When codes would clash
+/// (two drivers share one, or the game sent no names and every car is "Car n") the full
+/// name is used, and when names clash too, the car number is added.
+/// </summary>
+public sealed class DriverLabels
+{
+    private readonly Dictionary<int, string> _names;
+    private readonly Dictionary<int, string> _labels = [];
+
+    /// <param name="names">Each car's name by index, as far as known; other cars are "Car n".</param>
+    /// <param name="playerIdx">Your car, whose laps are labelled by lap number alone.</param>
+    /// <param name="cars">Cars whose laps are exported; unnamed ones are "Car n" and take part in the clash check like the rest.</param>
+    public DriverLabels(IReadOnlyDictionary<int, string> names, int playerIdx, IEnumerable<int>? cars = null)
+    {
+        _names = new Dictionary<int, string>(names);
+        foreach (var idx in cars ?? []) _names.TryAdd(idx, FallbackName(idx));
+        PlayerIdx = playerIdx;
+        var others = _names.Where(kv => kv.Key != playerIdx).ToList();
+        foreach (var (idx, name) in others)
+        {
+            var code = Code(name);
+            _labels[idx] = code.Length > 0 && others.Count(o => Code(o.Value) == code) == 1 ? code
+                : others.Count(o => o.Value == name) == 1 ? name
+                : string.Create(CultureInfo.InvariantCulture, $"{name} #{idx + 1}");
+        }
+    }
+
+    public int PlayerIdx { get; }
+
+    public string NameOf(int idx) => _names.TryGetValue(idx, out var name) ? name : FallbackName(idx);
+
+    /// <summary>A lap's label: "L7" for yours, "ALO L5" for another driver's.</summary>
+    public string LapLabel(int carIdx, int lapNumber) =>
+        carIdx == PlayerIdx ? string.Create(CultureInfo.InvariantCulture, $"L{lapNumber}")
+        : string.Create(CultureInfo.InvariantCulture, $"{DriverLabel(carIdx)} L{lapNumber}");
+
+    private string DriverLabel(int idx) => _labels.TryGetValue(idx, out var label) ? label : Code(FallbackName(idx));
+
+    public static string FallbackName(int idx) => string.Create(CultureInfo.InvariantCulture, $"Car {idx + 1}");
+
+    /// <summary>
+    /// The first three letters of a name in capitals, "ALONSO" → "ALO", exactly as the
+    /// dashboard's code(): letters A–Z and À–ÿ only, cut to three, then upper-cased the
+    /// way JavaScript does it (ß becomes SS).
+    /// </summary>
+    public static string Code(string name)
+    {
+        var letters = new StringBuilder(3);
+        foreach (var ch in name)
+        {
+            if (letters.Length == 3) break;
+            if (ch is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z') or (>= 'À' and <= 'ÿ')) letters.Append(ch);
+        }
+        return letters.ToString().ToUpperInvariant().Replace("ß", "SS", StringComparison.Ordinal).Replace("ÿ", "Ÿ", StringComparison.Ordinal);
+    }
+}

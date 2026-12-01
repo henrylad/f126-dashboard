@@ -106,17 +106,14 @@ public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider 
 
     /// <summary>
     /// Other drivers' fastest laps with their full-rate frames, of the lap history's
-    /// session or the previous one, and a name for each car as it was in that session.
+    /// session or the previous one, and the names and lap labels of that session's cars.
     /// </summary>
-    public (IReadOnlyList<(Lap Lap, IReadOnlyList<FrameSample> Frames)> Laps, Func<int, string> NameOf) FieldFrames(string? sessionUid = null)
+    public (IReadOnlyList<(Lap Lap, IReadOnlyList<FrameSample> Frames)> Laps, DriverLabels Labels) FieldFrames(string? sessionUid = null)
     {
         lock (_gate)
         {
             var uid = sessionUid ?? _laps.SessionUid;
-            var held = uid == _laps.SessionUid ? _held : _previousHeld?.Session?.Uid == uid ? _previousHeld : null;
-            var names = held?.Cars.ToDictionary(c => c.Idx, c => c.Name) ?? [];
-            var current = uid == _laps.SessionUid;
-            return (_laps.FieldFramesOf(uid), idx => names.TryGetValue(idx, out var n) ? n : current ? _aggregator.DriverName(idx) : $"Car {idx + 1}");
+            return (_laps.FieldFramesOf(uid), LabelsLocked(uid));
         }
     }
 
@@ -126,11 +123,29 @@ public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider 
         lock (_gate)
         {
             var uid = sessionUid ?? _laps.SessionUid;
-            var held = uid == _laps.SessionUid ? _held : _previousHeld?.Session?.Uid == uid ? _previousHeld : null;
-            var names = held?.Cars.ToDictionary(c => c.Idx, c => c.Name) ?? [];
             var (mine, field) = _laps.LapsOf(uid);
-            return new CornersCsv.Input(mine, field, held?.Session?.TrackLength ?? 0, idx => names.TryGetValue(idx, out var n) ? n : $"Car {idx + 1}");
+            return new CornersCsv.Input(mine, field, HeldOf(uid)?.Session?.TrackLength ?? 0, LabelsLocked(uid));
         }
+    }
+
+    /// <summary>The last full snapshot of the lap history's session or of the previous one.</summary>
+    private Snapshot? HeldOf(string uid) =>
+        uid == _laps.SessionUid ? _held : _previousHeld?.Session?.Uid == uid ? _previousHeld : null;
+
+    /// <summary>
+    /// The session's cars as the dashboard names them in its part of the export: from the
+    /// last snapshot, then from the session history (cars no longer running), else "Car n".
+    /// </summary>
+    private DriverLabels LabelsLocked(string uid)
+    {
+        var held = HeldOf(uid);
+        var names = new Dictionary<int, string>();
+        foreach (var car in held?.Cars ?? []) names[car.Idx] = car.Name;
+        var history = uid == _laps.SessionUid ? _aggregator.SessionHistory() : _aggregator.Field(uid)?.History ?? [];
+        foreach (var car in history) names.TryAdd(car.CarIdx, car.Driver);
+        var playerIdx = held?.Player?.Idx ?? (uid == _laps.SessionUid ? _laps.PlayerIdx : -1);
+        // The same cars the dashboard labels: every other driver with a fastest lap.
+        return new DriverLabels(names, playerIdx, _laps.LapsOf(uid).Field.Select(l => l.Lap.CarIdx));
     }
 
     public DashboardClient Connect()
