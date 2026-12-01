@@ -27,12 +27,12 @@ internal sealed class LapArchive(MiniSectorTimer minis)
         public bool Yellow, Blue;
     }
 
-    private sealed class CarRecorder
+    private sealed class CarRecorder(LapArchive archive)
     {
         public LapPosition? Prev;
-        public List<Sample> Current = [];
-        /// <summary>Full-rate frames of the current lap; only filled for the player.</summary>
-        public List<FrameSample> Detail = [];
+        public readonly LapBuffer<Sample> Current = new(archive._samplePool);
+        /// <summary>Full-rate frames of the current lap, when recording by frame.</summary>
+        public LapBuffer<FrameSample> Detail = new(archive._framePool);
         /// <summary>Lowest index of <see cref="Current"/> changed since the last delta.</summary>
         public int CurrentChangedFrom;
         public LapFlags Flags = new(fromLine: false);
@@ -47,11 +47,14 @@ internal sealed class LapArchive(MiniSectorTimer minis)
 
     private static readonly List<Sample> NoSamples = [];
 
+    /// <summary>Chunks of laps in progress, reused from lap to lap.</summary>
+    private readonly ChunkPool<Sample> _samplePool = new();
+    private readonly ChunkPool<FrameSample> _framePool = new();
     private readonly Dictionary<int, CarRecorder> _recorders = [];
     private readonly List<Lap> _laps = [];
-    private readonly Dictionary<int, FrameSample[]> _details = [];
+    private readonly Dictionary<int, IReadOnlyList<FrameSample>> _details = [];
     /// <summary>Other drivers' fastest laps' frames, by car.</summary>
-    private readonly Dictionary<int, (int LapId, FrameSample[] Frames)> _bestDetails = [];
+    private readonly Dictionary<int, (int LapId, IReadOnlyList<FrameSample> Frames)> _bestDetails = [];
     private int _lapSeq;
 
     private readonly List<Lap> _addedLaps = [];
@@ -71,7 +74,7 @@ internal sealed class LapArchive(MiniSectorTimer minis)
     public List<(Lap Lap, IReadOnlyList<FrameSample> Frames)> BestFrames(int exceptCarIdx) =>
         [.. Bests(exceptCarIdx)
             .Where(l => _bestDetails.TryGetValue(l.CarIdx, out var b) && b.LapId == l.Id)
-            .Select(l => (l, (IReadOnlyList<FrameSample>)_bestDetails[l.CarIdx].Frames))];
+            .Select(l => (l, _bestDetails[l.CarIdx].Frames))];
 
     public Lap? Best(int carIdx) => _recorders.TryGetValue(carIdx, out var r) ? r.Best : null;
 
@@ -89,9 +92,11 @@ internal sealed class LapArchive(MiniSectorTimer minis)
     {
         foreach (var r in _recorders.Values)
         {
-            r.Current = [];
-            r.Detail = [];
+            r.Current.Clear();
+            r.Detail.Clear();
         }
+        _samplePool.Clear();
+        _framePool.Clear();
     }
 
     public void Clear()
@@ -110,15 +115,16 @@ internal sealed class LapArchive(MiniSectorTimer minis)
     /// <param name="detail">The player's full frame, when recording by frame.</param>
     public void Record(CarRow car, SessionInfo session, SetupInfo? setup = null, FrameSample? detail = null)
     {
-        if (!_recorders.TryGetValue(car.Idx, out var r)) _recorders[car.Idx] = r = new CarRecorder();
+        if (!_recorders.TryGetValue(car.Idx, out var r)) _recorders[car.Idx] = r = new CarRecorder(this);
 
         var prev = r.Prev;
         r.Prev = new LapPosition(car.Lap, car.LapDistance, car.CurrentLapMs);
         if (prev is not { } p || LapRules.LapStarted(p, car, session.TrackLength > 0 ? session.TrackLength : 1))
         {
             if (prev is { } last && r.Current.Count > 20) Archive(r, last, car, session);
-            r.Current = [];
-            r.Detail = [];
+            // Back to the pool for the next lap, unless the archive took the frames.
+            r.Current.Clear();
+            r.Detail.Clear();
             r.CurrentChangedFrom = 0;
             // A lap only counts if we saw it start at the line.
             r.Flags = new LapFlags(fromLine: prev is not null);
@@ -147,9 +153,9 @@ internal sealed class LapArchive(MiniSectorTimer minis)
         {
             // Flashback / rewind: drop samples past the new position.
             var keep = r.Current.FindLastIndex(s => s.D <= car.LapDistance) + 1;
-            r.Current.RemoveRange(keep, r.Current.Count - keep);
+            r.Current.Truncate(keep);
             var keepDetail = r.Detail.FindLastIndex(f => f.D <= car.LapDistance) + 1;
-            r.Detail.RemoveRange(keepDetail, r.Detail.Count - keepDetail);
+            r.Detail.Truncate(keepDetail);
             r.CurrentChangedFrom = Math.Min(r.CurrentChangedFrom, keep);
             r.Flags.Flashback = true;
             lastSample = keep > 0 ? r.Current[^1] : null;
@@ -229,14 +235,14 @@ internal sealed class LapArchive(MiniSectorTimer minis)
             if (!car.IsPlayer)
             {
                 _changedBests[car.Idx] = lap;
-                if (r.Detail.Count > 0) _bestDetails[car.Idx] = (lap.Id, [.. r.Detail]);
+                if (r.Detail.Count > 0) _bestDetails[car.Idx] = (lap.Id, TakeDetail(r));
             }
         }
         if (!car.IsPlayer) return;
 
         _laps.Add(lap);
         _addedLaps.Add(lap);
-        if (r.Detail.Count > 0 && car.IsPlayer) _details[lap.Id] = [.. r.Detail];
+        if (r.Detail.Count > 0) _details[lap.Id] = TakeDetail(r);
         if (_laps.Count > MaxLaps)
         {
             var drop = _laps.FindIndex(l => l.Id != r.Best?.Id);
@@ -251,13 +257,24 @@ internal sealed class LapArchive(MiniSectorTimer minis)
         }
     }
 
+    /// <summary>
+    /// Hands the lap's frames over to be kept, as they are: they are never changed again,
+    /// so exports can read them outside the lock. The car records on into a new buffer.
+    /// </summary>
+    private LapBuffer<FrameSample> TakeDetail(CarRecorder r)
+    {
+        var frames = r.Detail;
+        r.Detail = new LapBuffer<FrameSample>(_framePool);
+        return frames;
+    }
+
     /// <summary>Samples of the car's current lap changed since the last call, as (first changed index, samples from there).</summary>
     public (int From, List<Sample> Samples) TakeCurrentChanges(int carIdx)
     {
         if (!_recorders.TryGetValue(carIdx, out var r)) return (0, []);
         var from = Math.Min(r.CurrentChangedFrom, r.Current.Count);
         r.CurrentChangedFrom = r.Current.Count;
-        return (from, r.Current[from..]);
+        return (from, r.Current.CopyFrom(from));
     }
 
     public (List<Lap> Added, List<int> RemovedIds, List<Lap> ChangedBests) TakeArchiveChanges()
