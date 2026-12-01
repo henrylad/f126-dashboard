@@ -122,6 +122,26 @@ function thin(vis: TSample[], plotW: number): TSample[] {
   return out;
 }
 
+/** Index of the first sample at or after session time t (samples are in time order). */
+function firstAtOrAfter(s: TSample[], t: number): number {
+  let lo = 0, hi = s.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (s[mid].t < t) lo = mid + 1; else hi = mid;
+  }
+  return lo;
+}
+
+/** Index of the first sample after session time t. */
+function firstAfter(s: TSample[], t: number): number {
+  let lo = 0, hi = s.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (s[mid].t <= t) lo = mid + 1; else hi = mid;
+  }
+  return lo;
+}
+
 /** The best lap's value where the car was at this sample, or null off the lap. */
 function refAt(ref: Sample[] | null, s: TSample, key: NumKey): number | null {
   return ref && s.d >= 0 ? interpolate(ref, s.d, key) : null;
@@ -153,9 +173,8 @@ export function RollingChart({ history, windowS, end, channels, refLap }: {
     const total = channels.reduce((a, c) => a + c.h, 0) || 1;
     const { panels, bottom } = layoutPanels(channels.map((c) => [c.key, c.label, c.h / total] as [string, string, number]), MARGIN.t, height - MARGIN.t - MARGIN.b, GAP);
     const all = history.samples;
-    let i0 = 0;
-    while (i0 < all.length && all[i0].t < start) i0++;
-    const vis = thin(all.slice(Math.max(0, i0 - 1)).filter((s) => s.t <= end), plotW);
+    // The window from one sample before its start (so the line enters from the edge) to its end.
+    const vis = thin(all.slice(Math.max(0, firstAtOrAfter(all, start) - 1), firstAfter(all, end)), plotW);
 
     panels.forEach((p: Panel, k) => {
       const ch = channels[k];
