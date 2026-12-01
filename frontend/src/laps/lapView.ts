@@ -14,6 +14,8 @@ export class LapView {
   playerIdx = -1;
   outline: (OutlinePoint | null)[] = new Array(OUTLINE_BINS).fill(null);
   outlineFilled = 0;
+  /** Goes up whenever the outline changes. */
+  outlineVersion = 0;
   /** Every completed player lap this session, oldest first. */
   laps: Lap[] = [];
   /** Player's current lap so far. */
@@ -46,6 +48,7 @@ export class LapView {
     this.others = new Map(h.driverBests.map((l) => [l.carIdx, l]));
     this.outline = h.outline;
     this.outlineFilled = h.outline.filter(Boolean).length;
+    this.outlineVersion++;
     this.minis = h.minis;
     this.lastMinis = h.lastMinis;
     this.current = h.current;
@@ -74,6 +77,7 @@ export class LapView {
       this.version++;
     }
     for (const l of d.driverBests) this.others.set(l.carIdx, l);
+    if (d.outline.length) this.outlineVersion++;
     for (const p of d.outline) {
       if (!this.outline[p.i]) this.outlineFilled++;
       this.outline[p.i] = { x: p.x, z: p.z };

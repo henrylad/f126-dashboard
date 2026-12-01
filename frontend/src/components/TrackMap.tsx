@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Snapshot } from '../api/types.ts';
 import { ENERGY, MINI_COLOURS, MINI_LABELS, team, trackName, type EnergyKey } from '../lib/meta.ts';
 import { MINI_SECTORS, OUTLINE_BINS, type LapView } from '../laps/lapView.ts';
@@ -19,6 +19,19 @@ function segment(outline: (Pt | null)[], from: number, to: number): string {
   return pts.join(' ');
 }
 
+/**
+ * The circuit's polylines and extent. Building them means formatting hundreds of
+ * points, so it happens when the outline changes, not on every tick.
+ */
+function outlineShape(outline: (Pt | null)[]) {
+  const known = outline.filter(Boolean) as Pt[];
+  return {
+    known,
+    full: segment(outline, 0, 1),
+    minis: Array.from({ length: MINI_SECTORS }, (_, k) => segment(outline, k / MINI_SECTORS, (k + 1) / MINI_SECTORS)),
+  };
+}
+
 export function TrackMap({ snap, store }: { snap: Snapshot; store: LapView }) {
   const [view, setView] = useState<'minis' | 'energy' | 'aero'>('minis');
   const [shown, setShown] = useState<Set<EnergyKey>>(() => new Set(ENERGY.map((e) => e.key)));
@@ -33,10 +46,11 @@ export function TrackMap({ snap, store }: { snap: Snapshot; store: LapView }) {
   });
   const s = snap.session!;
   const outline = store.outline;
-  const known = outline.filter(Boolean) as Pt[];
-  const pts = known.length ? known : snap.cars.map((c) => ({ x: c.x, z: c.z }));
-  const xs = pts.map((p) => p.x), zs = pts.map((p) => p.z);
-  const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
+  const shape = useMemo(() => outlineShape(outline), [outline, store.outlineVersion]);
+  const pts = shape.known.length ? shape.known : snap.cars.map((c) => ({ x: c.x, z: c.z }));
+  const outlineExtent = useMemo(() => extent(shape.known), [shape]);
+  // Before the circuit is known, the map frames the cars.
+  const { minX, maxX, minZ, maxZ } = shape.known.length ? outlineExtent : extent(pts);
   const span = Math.max(maxX - minX, maxZ - minZ, 100);
   const pad = span * 0.09;
   const viewBox = `${minX - pad} ${minZ - pad} ${maxX - minX + pad * 2} ${maxZ - minZ + pad * 2}`;
@@ -82,8 +96,8 @@ export function TrackMap({ snap, store }: { snap: Snapshot; store: LapView }) {
           <svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Live track map">
             {coverage > 0.05 && (
               <>
-                <polyline points={segment(outline, 0, 1)} fill="none" stroke="var(--line)" strokeWidth={14} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-                <polyline points={segment(outline, 0, 1)} fill="none" stroke="var(--line-strong)" strokeWidth={3} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                <polyline points={shape.full} fill="none" stroke="var(--line)" strokeWidth={14} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                <polyline points={shape.full} fill="none" stroke="var(--line-strong)" strokeWidth={3} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
               </>
             )}
             {view === 'minis' && Array.from({ length: MINI_SECTORS }, (_, k) => {
@@ -91,7 +105,7 @@ export function TrackMap({ snap, store }: { snap: Snapshot; store: LapView }) {
               const m = store.minis[k] ?? store.lastMinis[k];
               if (!m) return null;
               return (
-                <polyline key={`m${k}`} points={segment(outline, k / MINI_SECTORS, (k + 1) / MINI_SECTORS)} fill="none"
+                <polyline key={`m${k}`} points={shape.minis[k]} fill="none"
                   stroke={MINI_COLOURS[m.colour]} strokeOpacity={store.minis[k] ? 1 : 0.35} strokeWidth={5} vectorEffect="non-scaling-stroke" />
               );
             })}
@@ -133,6 +147,17 @@ export function TrackMap({ snap, store }: { snap: Snapshot; store: LapView }) {
       </div>
     </section>
   );
+}
+
+function extent(pts: Pt[]) {
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const p of pts) {
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.z < minZ) minZ = p.z;
+    if (p.z > maxZ) maxZ = p.z;
+  }
+  return { minX, maxX, minZ, maxZ };
 }
 
 /**
