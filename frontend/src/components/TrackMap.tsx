@@ -129,6 +129,11 @@ export function TrackMap({ snap, store }: { snap: Snapshot; store: LapView }) {
                 <text x={m.p.x + r * 0.8} y={m.p.z - r * 0.8} fontSize={r * 1.3} fill="var(--muted)" fontWeight={700}>{m.label}</text>
               </g>
             ))}
+          </svg>
+        )}
+        {pts.length > 1 && (
+          // The cars move every tick; on a layer of their own only they are repainted, not the circuit beneath.
+          <svg className="map-cars" viewBox={viewBox} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
             {cars.map((c) => (
               <g key={c.idx} opacity={c.pitStatus > 0 ? 0.45 : 1}>
                 <title>{`P${c.position} ${c.name}`}</title>
