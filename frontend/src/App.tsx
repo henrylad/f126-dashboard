@@ -9,7 +9,7 @@ import { Energy } from './components/Energy.tsx';
 import { Tyres } from './components/Tyres.tsx';
 import { Damage } from './components/Damage.tsx';
 import { Feed } from './components/Feed.tsx';
-import { LapAnalysis } from './components/analysis/LapAnalysis.tsx';
+import { LapAnalysisTab } from './components/analysis/LapAnalysis.tsx';
 import { Telemetry } from './components/telemetry/Telemetry.tsx';
 
 const STALE_MS = 3000;
@@ -70,7 +70,7 @@ export function App() {
         <>
         {/* Every tab stays mounted so selections and scroll survive switching; only the shown one renders. */}
         <div className="tab-body" hidden={tab !== 'laps'}>
-          <Pane shown={tab === 'laps'}><LapAnalysis snap={snap} store={store} previous={previous} /></Pane>
+          <Pane shown={tab === 'laps'}><LapAnalysisTab snap={snap} store={store} previous={previous} version={store.version} /></Pane>
         </div>
         <div className="tab-body" hidden={tab !== 'telemetry'}>
           <Pane shown={tab === 'telemetry'}><Telemetry snap={snap} store={store} history={history} /></Pane>

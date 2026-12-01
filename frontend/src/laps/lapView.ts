@@ -23,6 +23,8 @@ export class LapView {
   lastMinis: (MiniSector | null)[] = emptyMinis();
   /** Your fastest laps on this track from earlier sessions, fastest first. */
   savedLaps: Lap[] = [];
+  /** Goes up whenever the finished laps change (yours, other drivers' bests, saved ones). */
+  version = 0;
   private bestLapId: number | null = null;
   private others = new Map<number, Lap>();
   /** Deltas are only meaningful on top of a history. */
@@ -49,11 +51,13 @@ export class LapView {
     this.current = h.current;
     this.savedLaps = h.savedLaps ?? [];
     this.loaded = true;
+    this.version++;
   }
 
   /** Applies a delta. Idempotent: a delta already contained in the history changes nothing. */
   applyDelta(d: LapDelta) {
     if (!this.loaded) return;
+    if (d.playerIdx !== this.playerIdx || d.playerBestLapId !== this.bestLapId || d.driverBests.length) this.version++;
     this.playerIdx = d.playerIdx;
     this.bestLapId = d.playerBestLapId;
     this.minis = d.minis;
@@ -67,6 +71,7 @@ export class LapView {
       const removed = new Set(d.removedLapIds);
       const known = new Set(this.laps.map((l) => l.id));
       this.laps = [...this.laps.filter((l) => !removed.has(l.id)), ...d.addedLaps.filter((l) => !known.has(l.id))];
+      this.version++;
     }
     for (const l of d.driverBests) this.others.set(l.carIdx, l);
     for (const p of d.outline) {

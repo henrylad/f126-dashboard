@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { PreviousSessionInfo, Snapshot } from '../../api/types.ts';
 import type { LapView } from '../../laps/lapView.ts';
 import { savedDate, theoreticalBest, type Lap } from '../../laps/lapMath.ts';
@@ -68,6 +68,16 @@ function useEasedRange(target: Range): Range {
   }, [target.from, target.to]);
   return shown;
 }
+
+/**
+ * The tab looks at finished laps, so it only re-renders when they change (the store's
+ * version), when the session info does (names and the track, twice a second at most)
+ * or when it is shown; not on every tick. Its own controls re-render it as usual.
+ */
+export const LapAnalysisTab = memo(
+  (props: { snap: Snapshot; store: LapView; previous?: PreviousSessionInfo | null; version: number }) => <LapAnalysis {...props} />,
+  (a, b) => a.version === b.version && a.store === b.store && a.snap.session === b.snap.session && a.previous === b.previous,
+);
 
 /** @param previous The session before this one, while it can still be exported. */
 export function LapAnalysis({ snap, store, previous }: { snap: Snapshot; store: LapView; previous?: PreviousSessionInfo | null }) {
