@@ -71,6 +71,9 @@ public sealed class LapTracker
 
     public int PlayerIdx { get; private set; } = -1;
 
+    /// <summary>Laps are recorded from game frames; snapshots then record nothing.</summary>
+    public bool RecordsByFrame => _byFrame;
+
     public IReadOnlyList<Lap> Laps => _archive.Laps;
     public Lap? PlayerBestLap => _archive.Best(PlayerIdx);
     public IReadOnlyList<Sample> Current => _archive.Current(PlayerIdx);

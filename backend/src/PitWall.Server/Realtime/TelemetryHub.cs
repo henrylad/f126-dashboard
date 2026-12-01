@@ -15,7 +15,15 @@ namespace PitWall.Server.Realtime;
 /// </summary>
 public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider time, LapLibrary library, ILogger<TelemetryHub> logger)
 {
+    /// <summary>
+    /// With no dashboard open, only every this many ticks runs: it keeps the lap library
+    /// and the held snapshot current, which three times a second does as well. Laps are
+    /// recorded from the game's frames either way.
+    /// </summary>
+    private const int IdleTickEvery = 10;
+
     private readonly Lock _gate = new();
+    private int _idleTicks;
     private readonly TelemetryAggregator _aggregator = new(options.Value.Source, time);
     private readonly LapTracker _laps = new();
     private readonly List<DashboardClient> _clients = [];
@@ -46,6 +54,7 @@ public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider 
     {
         lock (_gate)
         {
+            if (_clients.Count == 0 && _laps.RecordsByFrame && ++_idleTicks % IdleTickEvery != 0) return;
             var snapshot = _aggregator.Snapshot();
             _laps.Update(snapshot);
             var heldUid = _held?.Session?.Uid;
