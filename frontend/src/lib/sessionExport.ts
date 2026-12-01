@@ -4,7 +4,7 @@ import type { CarHistory, ClassificationRow, LoggedEvent, PreviousSession, Sessi
 import type { Lap, LapWheelStats } from '../laps/lapMath.ts';
 import { LapView } from '../laps/lapView.ts';
 import { LAP_EXTRA_HEADER, SAMPLE_EXTRA_HEADER, lapExtra, sampleExtra, toCsv, type Cell } from './csv.ts';
-import { code } from './format.ts';
+import { driverLabels } from './driverLabels.ts';
 import { ACTUAL_TO_LABEL, SESSION_TYPES, WEATHER, team, trackName } from './meta.ts';
 import { zip, zipDeflated } from './zip.ts';
 import { fuelModel, pacedLaps, stintPace } from './pace.ts';
@@ -245,12 +245,17 @@ function sessionFiles(
   const s = snap.session;
   const p = snap.player;
   const car = (idx: number) => snap.cars.find((c) => c.idx === idx);
-  const driverOf = (idx: number) => car(idx)?.name ?? `Car ${idx + 1}`;
+  // Names come from the snapshot, then the session history (cars no longer running), the
+  // same order the server uses, so its files and these label laps alike.
+  const names = new Map(snap.cars.map((c) => [c.idx, c.name]));
+  for (const h of field?.history ?? []) if (!names.has(h.carIdx)) names.set(h.carIdx, h.driver);
+  const drivers = driverLabels(names, p?.idx ?? store.playerIdx, store.driverBests().map((l) => l.carIdx));
+  const driverOf = drivers.nameOf;
   const teamOf = (idx: number) => { const c = car(idx); return c && c.teamId >= 0 ? team(c.teamId).name : ''; };
 
   const laps: Owned[] = [
     ...store.laps.map((lap) => ({ lap, group: 'yours' as const, driver: driverOf(lap.carIdx), team: teamOf(lap.carIdx), label: `L${lap.lap}` })),
-    ...store.driverBests().map((lap) => ({ lap, group: 'driver best' as const, driver: driverOf(lap.carIdx), team: teamOf(lap.carIdx), label: `${code(driverOf(lap.carIdx))} L${lap.lap}` })),
+    ...store.driverBests().map((lap) => ({ lap, group: 'driver best' as const, driver: driverOf(lap.carIdx), team: teamOf(lap.carIdx), label: drivers.lapLabel(lap.carIdx, lap.lap) })),
   ];
 
   const session: [string, Cell][] = [
@@ -464,7 +469,9 @@ const README = `Pit Wall session export
 
 Everything the dashboard recorded in this session: your laps (every kind) and each
 other driver's fastest lap. Numbers use a dot as decimal separator. Files with one
-row per lap or event start with driver and lap (e.g. "L7" or "NOR L5").
+row per lap or event start with driver and lap (e.g. "L7" or "NOR L5"), the same in
+every file, so they join on those two columns. Where two drivers share a code, or the
+game sent no names ("Car 3"), the lap carries the full name instead ("Car 3 L5").
 
 session.csv      Track, session type, weather, temperatures, your speed trap and your
                  current car setup (current_setup_*), as key,value pairs. setting_* are

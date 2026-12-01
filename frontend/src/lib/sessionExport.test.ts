@@ -117,6 +117,17 @@ describe('sessionExport', () => {
     expect(theirs).toMatchObject({ group: 'driver best', driver: 'NORRIS', lap: 'NOR L9', setup_front_wing: '' });
   });
 
+  it("names and labels other drivers' laps apart even when the game sent no names", () => {
+    const f = fixture();
+    // Two unnamed cars ("Car n", code CAR) and one that has left the snapshot but is in the session history.
+    const nameless = [lap(1, 81_000, []), lap(2, 81_500, []), lap(3, 82_000, [])].map((l, k) => ({ ...l, id: 50 + k, carIdx: [5, 7, 3][k], lap: 6 }));
+    f.store.loadHistory({ sessionUid: 's1', playerIdx: 0, playerBestLapId: 4, laps: f.store.laps, driverBests: nameless, outline: [], minis: [], lastMinis: [], current: [], savedLaps: [] });
+    const snap = { ...f.snap, cars: f.snap.cars.filter((c) => c.idx === 0) };
+    const theirs = rows(unzip(sessionExport(snap, f.store, new Date(), f.field).data)['laps.csv']).filter((r) => r.group === 'driver best');
+
+    expect(theirs.map((r) => [r.driver, r.lap])).toEqual([['Car 6', 'Car 6 L6'], ['Car 8', 'Car 8 L6'], ['NORRIS', 'NOR L6']]);
+  });
+
   it('says how clean each lap was', () => {
     const [mine, theirs] = rows(files['laps.csv']);
     expect(mine).toMatchObject({ position_start: '3', position_end: '2', positions_gained: '1', ahead_min_s: '0.42', traffic_pct: '37.5',
