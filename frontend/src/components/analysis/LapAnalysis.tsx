@@ -3,7 +3,6 @@ import type { PreviousSessionInfo, Snapshot } from '../../api/types.ts';
 import type { LapView } from '../../laps/lapView.ts';
 import { savedDate, theoreticalBest, type Lap } from '../../laps/lapMath.ts';
 import { hasTelemetry, verdict as findVerdict } from '../../laps/lossZones.ts';
-import { code } from '../../lib/format.ts';
 import { C, LAP_COLOURS, type Range } from '../../lib/chart.ts';
 import { SESSION_TYPES, team, trackName } from '../../lib/meta.ts';
 import { LapRail, type Filter } from './LapRail.tsx';
@@ -14,6 +13,7 @@ import { LineCompare } from './LineCompare.tsx';
 import { EnergyCompare } from './EnergyCompare.tsx';
 import { LapTable } from './LapTable.tsx';
 import { download } from '../../lib/csv.ts';
+import { driverLabels } from '../../lib/driverLabels.ts';
 import { fetchPreviousSessionExport, fetchSessionExport } from '../../lib/sessionExport.ts';
 
 const byTime = (a: Lap, b: Lap) => a.timeMs - b.timeMs;
@@ -113,7 +113,9 @@ export function LapAnalysis({ snap, store, previous }: { snap: Snapshot; store: 
     const car = snap.cars.find((c) => c.idx === l.carIdx);
     return { name: car?.name ?? `Car ${l.carIdx + 1}`, colour: car ? team(car.teamId).colour : '#808a96' };
   };
-  const labelOf = (l: Lap) => (l.saved ? `${savedDate(l)} L${l.lap}` : l.carIdx === store.playerIdx ? `L${l.lap}` : `${code(ownerOf(l).name)} L${l.lap}`);
+  // Labelled like the session export, so laps keep their names across the CSV files.
+  const drivers = driverLabels(new Map(snap.cars.map((c) => [c.idx, c.name])), store.playerIdx, driverLaps.map((l) => l.carIdx));
+  const labelOf = (l: Lap) => (l.saved ? `${savedDate(l)} L${l.lap}` : drivers.lapLabel(l.carIdx, l.lap));
 
   const select = (ids: number[], ref?: number, name: string | null = null) => {
     setTouched(true);
