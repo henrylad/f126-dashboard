@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { ERS_MAX_J, type PlayerDetail } from '../../api/types.ts';
 import type { Lap } from '../../laps/lapMath.ts';
 import { lapTime } from '../../lib/format.ts';
@@ -72,7 +73,8 @@ export function EnergySection({ p, flowKw }: { p: PlayerDetail; flowKw: number }
 
 const KIND: Record<Lap['kind'], string> = { timed: '', invalid: 'Invalid', out: 'Out-lap', in: 'In-lap', pit: 'Pit', partial: 'Partial' };
 
-export function EnergyPerLap({ laps }: { laps: Lap[] }) {
+/** Changes only when a lap is added: the lap list is replaced then, so this skips every other tick. */
+export const EnergyPerLap = memo(function EnergyPerLap({ laps }: { laps: Lap[] }) {
   const rows = [...laps].reverse();
   return (
     <section className="a-section" aria-labelledby="tele-per-lap">
@@ -120,4 +122,4 @@ export function EnergyPerLap({ laps }: { laps: Lap[] }) {
       )}
     </section>
   );
-}
+});
