@@ -36,6 +36,14 @@ internal sealed class LapArchive(MiniSectorTimer minis)
         /// <summary>Lowest index of <see cref="Current"/> changed since the last delta.</summary>
         public int CurrentChangedFrom;
         public LapFlags Flags = new(fromLine: false);
+        /// <summary>Updates since the lap started, to judge pit and garage status once it has settled.</summary>
+        public int Updates;
+        public int DriverStatus = -1;
+        /// <summary>The game's sector 1 and 2 times of this lap, once it gave them.</summary>
+        public int? GameS1, GameS2;
+        /// <summary>The car and session as last recorded, to archive the lap in progress when the session ends.</summary>
+        public CarRow? LastCar;
+        public SessionInfo? LastSession;
         public double? FuelStartKg;
         public double? WearStartPct;
         public IReadOnlyList<double>? WearStart;
@@ -128,31 +136,56 @@ internal sealed class LapArchive(MiniSectorTimer minis)
         _changedBests.Clear();
     }
 
+    /// <summary>Updates after a lap starts before its status counts even with the lap timer held (about 1.5 s at 60 Hz).</summary>
+    private const int StatusGraceUpdates = 90;
+
     /// <param name="setup">The player's current setup; null for other cars.</param>
     /// <param name="detail">The player's full frame, when recording by frame.</param>
-    public void Record(CarRow car, SessionInfo session, SetupInfo? setup = null, FrameSample? detail = null)
+    /// <param name="flashback">
+    /// Whether the game reported a flashback since the previous update; null when not known
+    /// (recording from snapshots), and then a jump back along the lap counts as one.
+    /// </param>
+    public void Record(CarRow car, SessionInfo session, SetupInfo? setup = null, FrameSample? detail = null, bool? flashback = null)
     {
         if (!_recorders.TryGetValue(car.Idx, out var r)) _recorders[car.Idx] = r = new CarRecorder(this);
 
+        var trackLength = session.TrackLength > 0 ? session.TrackLength : 1;
         var prev = r.Prev;
         r.Prev = new LapPosition(car.Lap, car.LapDistance, car.CurrentLapMs);
-        if (prev is not { } p || LapRules.LapStarted(p, car, session.TrackLength > 0 ? session.TrackLength : 1))
+        // Driving into the garage ends the lap: the out-lap after it is a lap of its own.
+        var intoGarage = prev is not null && car.DriverStatus == 0 && r.DriverStatus is not (0 or -1);
+        r.DriverStatus = car.DriverStatus;
+        if (prev is not { } p || intoGarage || LapRules.LapStarted(p, car, trackLength, session.SafetyCar == 3))
         {
-            if (prev is { } last && r.Current.Count > 20) Archive(r, last, car, session);
+            // The stretch from the pit-lane line into the garage isn't worth a lap of its own.
+            var worthKeeping = r.Current.Count > 20 && (!intoGarage || r.Current[^1].D - r.Current[0].D >= trackLength / 2);
+            if (prev is { } last && worthKeeping) Archive(r, last, car, session);
             // Back to the pool for the next lap, unless the archive took the frames.
             r.Current.Clear();
             r.Detail.Clear();
             r.CurrentChangedFrom = 0;
-            // A lap only counts if we saw it start at the line.
-            r.Flags = new LapFlags(fromLine: prev is not null);
-            r.FuelStartKg = prev is null ? null : car.FuelKg;
-            r.WearStartPct = prev is null ? null : car.TyreWearAvg;
-            r.WearStart = prev is null || car.TyreWear.Count != 4 ? null : car.TyreWear;
-            r.WarningsStart = prev is null ? null : (car.TotalWarnings, car.CornerCuttingWarnings);
+            // A lap only counts if we saw it start at the line: after a line crossing, or
+            // when the car is first seen right on it with the lap timer just started.
+            var fromLine = prev is not null || (car.LapDistance is >= 0 and < 50 && car.CurrentLapMs < 500);
+            r.Flags = new LapFlags(fromLine);
+            r.Updates = 0;
+            r.GameS1 = r.GameS2 = null;
+            r.FuelStartKg = fromLine ? car.FuelKg : null;
+            r.WearStartPct = fromLine ? car.TyreWearAvg : null;
+            r.WearStart = !fromLine || car.TyreWear.Count != 4 ? null : car.TyreWear;
+            r.WarningsStart = fromLine ? (car.TotalWarnings, car.CornerCuttingWarnings) : null;
         }
         if (setup is not null) r.Setup = setup;
+        r.LastCar = car;
+        r.LastSession = session;
+        r.Updates++;
+        // The game's sector times, once it has moved past each sector (they lag the line).
+        if (car.Sector >= 1 && car.Sector1Ms > 0) r.GameS1 = car.Sector1Ms;
+        if (car.Sector >= 2 && car.Sector2Ms > 0) r.GameS2 = car.Sector2Ms;
+        if (flashback == true) r.Flags.Flashback = true;
 
-        if (car.CurrentLapMs > LapRules.LapStartGraceMs)
+        // Status lags the line; on an out-lap from the garage the lap timer stays at zero, so count updates too.
+        if (car.CurrentLapMs > LapRules.LapStartGraceMs || r.Updates > StatusGraceUpdates)
         {
             var f = r.Flags;
             if (car.PitStatus != 0 || car.DriverStatus == 0) f.Pit = true;
@@ -174,7 +207,8 @@ internal sealed class LapArchive(MiniSectorTimer minis)
             var keepDetail = r.Detail.FindLastIndex(f => f.D <= car.LapDistance) + 1;
             r.Detail.Truncate(keepDetail);
             r.CurrentChangedFrom = Math.Min(r.CurrentChangedFrom, keep);
-            r.Flags.Flashback = true;
+            // Recording by frame, the game says when it was a flashback.
+            if (flashback is null) r.Flags.Flashback = true;
             lastSample = keep > 0 ? r.Current[^1] : null;
         }
         if (lastSample is null || car.LapDistance > lastSample.Value.D)
@@ -187,15 +221,30 @@ internal sealed class LapArchive(MiniSectorTimer minis)
         if (detail is { } frame && (r.Detail.Count == 0 || frame.D > r.Detail[^1].D)) r.Detail.Add(frame);
     }
 
-    private void Archive(CarRecorder r, LapPosition prev, CarRow car, SessionInfo session)
+    /// <summary>
+    /// Archives your lap in progress as a partial lap, e.g. when the session ends, so the
+    /// last stretch you drove isn't lost.
+    /// </summary>
+    public void ArchiveLapInProgress(int carIdx)
+    {
+        if (!_recorders.TryGetValue(carIdx, out var r) || r.Prev is not { } prev || r.LastCar is not { } car || r.LastSession is not { } session) return;
+        if (r.Current.Count > 20) Archive(r, prev, car, session, unfinished: true);
+        r.Current.Clear();
+        r.Detail = new LapBuffer<FrameSample>(_framePool);
+        r.CurrentChangedFrom = 0;
+        r.Prev = null;
+        r.Flags = new LapFlags(fromLine: false);
+    }
+
+    private void Archive(CarRecorder r, LapPosition prev, CarRow car, SessionInfo session, bool unfinished = false)
     {
         var f = r.Flags;
         // Crossing the line normally increments the lap; a timer reset without it follows the pits.
-        var finished = car.Lap == prev.Lap + 1;
+        var finished = !unfinished && car.Lap == prev.Lap + 1;
         var kind = f.Out ? LapKind.Out
             : f.In ? LapKind.In
             : f.Pit ? LapKind.Pit
-            : !f.FromLine ? LapKind.Partial
+            : !f.FromLine || unfinished ? LapKind.Partial
             : f.Invalid || f.Flashback || !finished || r.Current[0].D >= 200 ? LapKind.Invalid
             : LapKind.Timed;
         var id = ++_lapSeq;
@@ -214,6 +263,9 @@ internal sealed class LapArchive(MiniSectorTimer minis)
             TrackLength = session.TrackLength,
             Sector2Start = session.Sector2Start,
             Sector3Start = session.Sector3Start,
+            Finished = finished,
+            GameSector1Ms = r.GameS1,
+            GameSector2Ms = r.GameS2,
             // The mini-sector timer has already moved this lap's times to "last".
             Minis = [.. minis.Last(car.Idx)],
             FuelStartKg = r.FuelStartKg,

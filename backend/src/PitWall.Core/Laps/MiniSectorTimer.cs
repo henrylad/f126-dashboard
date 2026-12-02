@@ -43,7 +43,7 @@ internal sealed class MiniSectorTimer
     /// Detects mini-sector boundary crossings between two updates, interpolating
     /// the crossing time from lap distance so 30 Hz updates still give ms accuracy.
     /// </summary>
-    public void Update(CarRow car, double trackLength)
+    public void Update(CarRow car, double trackLength, bool formationLap = false)
     {
         var seg = trackLength / Count;
         if (!_cars.TryGetValue(car.Idx, out var m))
@@ -52,7 +52,7 @@ internal sealed class MiniSectorTimer
             return;
         }
 
-        if (LapRules.LapStarted(new LapPosition(m.Lap, m.LastD, m.LastT), car, trackLength))
+        if (LapRules.LapStarted(new LapPosition(m.Lap, m.LastD, m.LastT), car, trackLength, formationLap))
         {
             var nextLap = car.Lap == m.Lap + 1;
             var atLine = nextLap || car.Lap == m.Lap; // same lap number = timer reset at the line

@@ -15,14 +15,18 @@ internal static class LapRules
 
     /// <summary>
     /// Whether the car started a new lap since the previous update. The lap number
-    /// normally increments at the line, but after leaving the pits the game can
-    /// restart the lap timer at the line without changing the lap number.
+    /// normally increments at the line, but around the pits the game keeps it: it
+    /// restarts the lap timer at the line after a pit stop, and on an out-lap from the
+    /// garage (qualifying, practice) it holds the timer at zero until the line.
     /// </summary>
-    public static bool LapStarted(LapPosition prev, CarRow c, double trackLength)
+    /// <param name="formationLap">The formation lap crosses the line with the timer at zero too, but no lap starts there.</param>
+    public static bool LapStarted(LapPosition prev, CarRow c, double trackLength, bool formationLap = false)
     {
         if (c.Lap != prev.Lap) return true;
-        var timerReset = c.CurrentLapMs + 1000 < prev.T;
         var crossedLine = c.LapDistance < 300 && (prev.D < 0 || prev.D > trackLength - 300);
-        return timerReset && crossedLine;
+        if (!crossedLine) return false;
+        var timerReset = c.CurrentLapMs + 1000 < prev.T;
+        var timerHeld = !formationLap && prev.T < 1000 && c.CurrentLapMs < 1000;
+        return timerReset || timerHeld;
     }
 }

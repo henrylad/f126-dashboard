@@ -263,7 +263,9 @@ public class SimulatedRaceTests
         Assert.Equal("next", laps.SessionUid);
         Assert.Empty(laps.Laps);
         Assert.Equal(ended, laps.PreviousSessionUid);
-        Assert.Equal(count, laps.FramesOf(ended).Count);
+        // Plus the lap in progress when the session ended, kept as partial.
+        Assert.Equal(count + 1, laps.FramesOf(ended).Count);
+        Assert.Equal(LapKind.Partial, laps.LapsOf(ended).Mine[^1].Lap.Kind);
         Assert.Empty(laps.FramesOf("next"));
         Assert.Empty(laps.FramesOf("unknown"));
     }

@@ -121,7 +121,7 @@ public sealed class LapTracker
         foreach (var (car, detail) in frame.Cars)
         {
             if (car.IsPlayer) PlayerIdx = car.Idx;
-            Record(car, frame.Session, car.IsPlayer ? frame.Setup : null, detail);
+            Record(car, frame.Session, car.IsPlayer ? frame.Setup : null, detail, frame.Flashback);
         }
     }
 
@@ -174,13 +174,14 @@ public sealed class LapTracker
         return result;
     }
 
-    private void Record(CarRow car, SessionInfo session, SetupInfo? setup, FrameSample? detail = null)
+    /// <param name="flashback">Recording by frame: whether the game reported a flashback; null from snapshots.</param>
+    private void Record(CarRow car, SessionInfo session, SetupInfo? setup, FrameSample? detail = null, bool? flashback = null)
     {
         double trackLength = session.TrackLength > 0 ? session.TrackLength : 1;
         // Order matters: archiving a lap reads the mini sectors the timer just closed.
-        _minis.Update(car, trackLength);
+        _minis.Update(car, trackLength, session.SafetyCar == 3);
         _outline.Learn(car, trackLength);
-        _archive.Record(car, session, setup, detail);
+        _archive.Record(car, session, setup, detail, flashback);
     }
 
     /// <summary>Starts every car's lap in progress over; finished laps are kept. See <see cref="LapArchive.RestartLapsInProgress"/>.</summary>
@@ -234,6 +235,8 @@ public sealed class LapTracker
         _outline.Clear();
         _minis.Clear();
         // A session you drove in stays available for a while.
+        // The lap you were on when the session ended is kept, as partial.
+        if (playerIdx >= 0) _archive.ArchiveLapInProgress(playerIdx);
         if (_archive.Laps.Count > 0)
         {
             _archive.ReleaseCurrentLaps();

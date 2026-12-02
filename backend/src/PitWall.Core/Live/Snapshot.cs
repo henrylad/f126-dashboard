@@ -74,6 +74,9 @@ public sealed record CarRow
     public double LapDistance { get; init; }
     public int Sector { get; init; }
     public long LastLapMs { get; init; }
+    /// <summary>The game's sector 1 and 2 times of the current lap, ms; 0 until the sector is done.</summary>
+    public int Sector1Ms { get; init; }
+    public int Sector2Ms { get; init; }
     public long BestLapMs { get; init; }
     public double CurrentLapMs { get; init; }
     public bool CurrentLapInvalid { get; init; }
@@ -339,7 +342,8 @@ public sealed record TyreSetInfo(
 
 /// <summary>One game frame: what the lap tracker needs to record every car at full rate.</summary>
 /// <param name="Setup">Your car's setup; null before the game sent one.</param>
-public sealed record GameFrame(SessionInfo Session, IReadOnlyList<CarFrame> Cars, SetupInfo? Setup)
+/// <param name="Flashback">The game reported a flashback since the previous frame.</param>
+public sealed record GameFrame(SessionInfo Session, IReadOnlyList<CarFrame> Cars, SetupInfo? Setup, bool Flashback = false)
 {
     public CarFrame? Player => Cars.FirstOrDefault(c => c.Car.IsPlayer);
 }

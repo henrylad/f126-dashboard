@@ -54,6 +54,9 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     private long? _lastPacketAt;
     private uint? _frame;
     private int? _wrongFormat;
+    /// <summary>A flashback was reported since the last frame was handed out.</summary>
+    private bool _flashback;
+    private static readonly EventCode FlashbackCode = EventCode.From("FLBK");
 
     public TelemetrySource Source => source;
 
@@ -169,6 +172,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
                 _feed.Add(header.SessionTime, p, DriverName);
                 _feedEvents = null;
                 _log.Add(header.SessionTime, p, header.PlayerCarIndex, DriverName, PlaceOf);
+                if (p.Code == FlashbackCode) _flashback = true;
                 break;
             }
         }
@@ -214,7 +218,9 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         if (rows.Count == 0) return null;
         var i = header.PlayerCarIndex;
         var setup = PlayerSetup(i);
-        return new GameFrame(session, [.. rows.Select(r => new CarFrame(r, BuildDetail(header, r)))], setup);
+        var flashback = _flashback;
+        _flashback = false;
+        return new GameFrame(session, [.. rows.Select(r => new CarFrame(r, BuildDetail(header, r)))], setup, flashback);
     }
 
     private Laps.FrameSample BuildDetail(PacketHeader header, CarRow car)
@@ -318,6 +324,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         }
         _sessionUid = uid;
         _frame = null;
+        _flashback = false;
         _session = null;
         _sessionInfo = null;
         _participants = null;
@@ -582,6 +589,8 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
                 LapDistance = l.LapDistance,
                 Sector = l.Sector,
                 LastLapMs = l.LastLapTimeInMs,
+                Sector1Ms = l.Sector1TimeMs,
+                Sector2Ms = l.Sector2TimeMs,
                 BestLapMs = _bestLapMs[i],
                 CurrentLapMs = l.CurrentLapTimeInMs,
                 CurrentLapInvalid = l.CurrentLapInvalid,

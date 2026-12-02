@@ -147,6 +147,93 @@ public class LapTrackerTests
         return tracker;
     }
 
+    /// <summary>
+    /// Qualifying as the game sends it: the lap timer stays at zero in the garage and on the
+    /// out-lap, and the lap number only goes up at the end of a flying lap. Garage → out-lap →
+    /// flying lap → in-lap → garage → out-lap → flying lap → part of an in-lap.
+    /// </summary>
+    private static LapTracker QualifyingRuns()
+    {
+        var tracker = new LapTracker();
+        var car = new PitDriver(tracker);
+        void Garage(int lap, double d)
+        {
+            for (var i = 0; i < 120; i++) car.Frame(lap, d, 0, driverStatus: 0, pitStatus: 2, offsetZ: 60);
+        }
+        void OutLap(int lap, double from)
+        {
+            for (var d = from; d < Len; d += 40.0 / 30) car.Frame(lap, d, 0, driverStatus: 3, pitStatus: d < 300 ? 1 : 0);
+        }
+        void Flying(int lap, double speed, long lastLapMs)
+        {
+            for (var f = 0; f * speed / 30 < Len; f++) car.Frame(lap, f * speed / 30, f * FrameMs, driverStatus: 1, lastLapMs: lastLapMs);
+        }
+        void InLap(int lap, double to, long lastLapMs)
+        {
+            for (var f = 0; f * 40.0 / 30 < to; f++)
+                car.Frame(lap, f * 40.0 / 30, f * FrameMs, driverStatus: 2, pitStatus: f * 40.0 / 30 > Len - 300 ? 1 : 0, lastLapMs: lastLapMs);
+        }
+
+        Garage(1, 20);
+        OutLap(1, 20);
+        Flying(1, 50, 0);
+        InLap(2, Len, 50_000);
+        // Over the line in the pit lane: the timer restarts, the lap number stays.
+        for (var f = 1; f < 30; f++) car.Frame(2, f * 20.0 / 30, f * FrameMs, driverStatus: 2, pitStatus: 1, lastLapMs: 50_000);
+        Garage(2, 20);
+        OutLap(2, 20);
+        Flying(2, 52, 50_000);
+        InLap(3, 800, 48_077);
+        return tracker;
+    }
+
+    [Fact]
+    public void Qualifying_runs_through_the_garage_are_split_into_their_laps()
+    {
+        var laps = QualifyingRuns().Laps;
+
+        Assert.Equal([LapKind.Out, LapKind.Timed, LapKind.In, LapKind.Out, LapKind.Timed], laps.Select(l => l.Kind));
+        Assert.Equal([1, 1, 2, 2, 2], laps.Select(l => l.Number));
+        Assert.All(laps, l => Assert.False(l.Stats.Flashback));
+        // Both flying laps timed in full: sectors and every mini sector.
+        foreach (var (lap, speed) in new[] { (laps[1], 50.0), (laps[4], 52.0) })
+        {
+            Assert.InRange(lap.TimeMs, 2500 / speed * 1000 - 40, 2500 / speed * 1000 + 40);
+            Assert.All(lap.Sectors, s => Assert.NotNull(s));
+            Assert.Equal(LapTracker.MiniSectors, lap.Minis.Count(m => m is not null));
+            Assert.True(lap.Samples[0].D < 5, "starts at the line");
+        }
+        // The second flying lap carries nothing over from the pit lane.
+        Assert.True(laps[4].Samples[0].T < 100);
+        Assert.Equal(laps[4].Id, QualifyingRuns().PlayerBestLap?.Id);
+    }
+
+    [Fact]
+    public void A_standing_start_behind_the_first_sector_takes_the_games_sector_times()
+    {
+        var tracker = new LapTracker();
+        // On the grid 130 m past the line; the timer starts at the lights. 50 m/s; sectors at 1000 m and 2000 m.
+        var t = 0.0;
+        for (var d = 130.0; d < Len; d += 50.0 / 30, t += FrameMs)
+        {
+            var sector = d < 1000 ? 0 : d < 2000 ? 1 : 2;
+            tracker.Update(Frame("start", [new CarRow
+            {
+                Idx = 0, IsPlayer = true, Lap = 1, LapDistance = d, CurrentLapMs = t, DriverStatus = 4, Sector = sector,
+                Sector1Ms = sector >= 1 ? 17_400 : 0, Sector2Ms = sector >= 2 ? 20_000 : 0,
+            }], sector2: 1000, sector3: 2000));
+        }
+        tracker.Update(Frame("start", [new CarRow { Idx = 0, IsPlayer = true, Lap = 2, LapDistance = 1, CurrentLapMs = 20, LastLapMs = 47_400, DriverStatus = 4 }],
+            sector2: 1000, sector3: 2000));
+
+        var lap = Assert.Single(tracker.Laps);
+        Assert.Equal(LapKind.Partial, lap.Kind);
+        Assert.Equal(17_400, lap.Sectors[0]);
+        Assert.InRange(lap.Sectors[1]!.Value, 19_990, 20_010);
+        Assert.InRange(lap.Sectors[2]!.Value, 9_990, 10_010);
+        Assert.NotNull(lap.Stats.AvgSpeed);
+    }
+
     [Fact]
     public void First_flying_lap_after_an_out_lap_is_fully_timed_even_when_the_lap_number_does_not_change_at_the_line()
     {
@@ -217,13 +304,13 @@ public class LapTrackerTests
     public void Other_drivers_fastest_laps_are_recorded_with_the_same_data()
     {
         var tracker = new LapTracker();
-        // Player 50 m/s then 55 m/s; rival 52 m/s then 48 m/s.
-        Drive(tracker, [[50, 55], [52, 48]], 50 + 2500 / 52.0 + 2500 / 48.0 + 5);
+        // Player 50 m/s then 55 m/s; rival 48 m/s then 52 m/s, both seen from the line.
+        Drive(tracker, [[50, 55], [48, 52]], 2500 / 48.0 + 2500 / 52.0 + 5);
 
         var rival = Assert.Single(tracker.DriverBests());
         Assert.Equal(1, rival.CarIdx);
-        Assert.Equal(2, rival.Number); // lap 1 started on the grid unseen; lap 2 is the first full timed lap
-        Assert.InRange(rival.TimeMs, 2500 / 48.0 * 1000 - 40, 2500 / 48.0 * 1000 + 40);
+        Assert.Equal(2, rival.Number); // the faster of two timed laps
+        Assert.InRange(rival.TimeMs, 2500 / 52.0 * 1000 - 40, 2500 / 52.0 * 1000 + 40);
         Assert.True(rival.Samples.Count > 100);
         Assert.Equal(LapTracker.MiniSectors, rival.Minis.Count(m => m is not null));
         Assert.All(tracker.Laps, l => Assert.Equal(0, l.CarIdx));
@@ -254,7 +341,7 @@ public class LapTrackerTests
 
         var (lap1, lap2, lap3) = (tracker.Laps[0], tracker.Laps[1], tracker.Laps[2]);
         Assert.Equal((0, 2, 0), (lap1.Stats.SafetyCar, lap2.Stats.SafetyCar, lap3.Stats.SafetyCar));
-        Assert.Null(lap1.Stats.Warnings); // its start was not seen
+        Assert.Equal(0, lap1.Stats.Warnings); // seen from the line, with no warning on it
         Assert.Equal((2, 2), (lap2.Stats.Warnings!.Value, lap2.Stats.TrackLimitWarnings!.Value));
         Assert.Equal(0, lap3.Stats.Warnings);
         Assert.All(tracker.Laps, l => Assert.False(l.Stats.Flashback));
@@ -310,8 +397,8 @@ public class LapTrackerTests
             lastLapMs = 50_000;
         }
 
-        // Lap 1 wasn't seen from the line; lap 2 only from halfway; lap 3 in full.
-        Assert.Equal([LapKind.Partial, LapKind.Partial, LapKind.Timed], tracker.Laps.Select(l => l.Kind));
+        // Lap 1 was seen from the line; lap 2 only from halfway; lap 3 in full.
+        Assert.Equal([LapKind.Timed, LapKind.Partial, LapKind.Timed], tracker.Laps.Select(l => l.Kind));
         Assert.Equal([1, 2, 3], tracker.Laps.Select(l => l.Number));
         Assert.True(tracker.Laps[1].Samples[0].D >= 1200);
         Assert.NotEmpty(tracker.Current);

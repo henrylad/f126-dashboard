@@ -12,6 +12,11 @@ public sealed record LapContext
     public required double Sector2Start { get; init; }
     public required double Sector3Start { get; init; }
     public required IReadOnlyList<MiniSector?> Minis { get; init; }
+    /// <summary>The lap ended at the line with the lap number going up, so its time is the game's.</summary>
+    public bool Finished { get; init; }
+    /// <summary>The game's own sector 1 and 2 times, for when the samples don't cover a sector from its start.</summary>
+    public double? GameSector1Ms { get; init; }
+    public double? GameSector2Ms { get; init; }
     public double? FuelStartKg { get; init; }
     public double FuelEndKg { get; init; }
     public double? WearStartPct { get; init; }
@@ -60,15 +65,19 @@ public static class LapSummary
 
     public static Lap Summarise(IReadOnlyList<Sample> samples, LapContext ctx)
     {
-        var complete = ctx.Kind is LapKind.Timed or LapKind.Invalid;
+        var complete = ctx.Finished || ctx.Kind is LapKind.Timed or LapKind.Invalid;
         var s1End = Interpolate(samples, ctx.Sector2Start, s => s.T);
         var s2End = Interpolate(samples, ctx.Sector3Start, s => s.T);
         var fromLine = samples.Count > 0 && samples[0].D < 50;
+        // From the samples to the millisecond where they cover the sector, else the game's own
+        // time (a standing start behind the line, or a lap joined part way).
+        var s1 = fromLine ? s1End : ctx.GameSector1Ms;
+        var s2 = s2End - s1End ?? ctx.GameSector2Ms;
         double?[] sectors =
         [
-            fromLine ? s1End : null,
-            s2End - s1End,
-            complete && ctx.TimeMs > s2End ? ctx.TimeMs - s2End : null,
+            s1,
+            s2,
+            complete && ctx.TimeMs > 0 && s1 + s2 is { } s12 && ctx.TimeMs > s12 ? ctx.TimeMs - s12 : null,
         ];
 
         double dist = 0, fullThrottle = 0, braking = 0, boost = 0, deployed = 0, harvested = 0, top = 0, traffic = 0;

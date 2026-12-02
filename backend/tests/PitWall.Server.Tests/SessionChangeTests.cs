@@ -46,7 +46,8 @@ public sealed class SessionChangeTests
         Assert.Equal(ended.History.Count, again.History.Count);
         Assert.True(again.Events.Count >= ended.Events.Count);
         Assert.True(frames > 0);
-        Assert.Equal(frames, hub.Frames(ended.SessionUid).Count);
+        // Plus the lap in progress when the session ended, kept as partial.
+        Assert.Equal(frames + 1, hub.Frames(ended.SessionUid).Count);
         Assert.Empty(hub.Frames());
         Assert.Null(hub.Field("unknown"));
 
