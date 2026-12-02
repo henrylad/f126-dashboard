@@ -179,6 +179,10 @@ for the session before the current one:
 Full-rate frames are kept in memory for your latest 40 laps plus your best, and for each
 other driver's fastest lap (about 2 MB per lap at 60 Hz).
 
+**Where every channel comes from** (packet and field), where the server keeps it, which
+export column it lands in, and what the game sends that isn't what it seems:
+[docs/telemetry.md](docs/telemetry.md).
+
 ## Layout
 
 ```
@@ -208,7 +212,19 @@ buffer and CSV export; `npm run typecheck` checks the rest.
 - Fuel-corrected lap times use 0.03 s per kg, a rule of thumb; the game doesn't publish its
   figure. Other cars' fuel loads are estimated from yours.
 - The distance to the car ahead on track is measured along lap distance, so a car in the pit
-  lane right next to the track never counts, and cars side by side read as 0 m apart.
+  lane right next to the track never counts, and cars side by side read as 0 m apart. Beyond
+  1 km it is left empty (for the leader the nearest car "ahead" is the back of the field).
+- What the game sends that isn't what it seems:
+  - **Overtake mode** (`overtake`) only changes at the detection point: it's earned there
+    and kept for the lap, not the moment the extra energy is used. It's always on in
+    qualifying.
+  - **AI cars' tyre temperatures and pressures** are fixed stand-in values, so they are
+    left out.
+  - **Negative gaps**: right after a pass the gap to the car ahead wraps round (65520 ms),
+    which reads as 0.
+  - **Lap numbers in qualifying** repeat through the garage, so a repeat is labelled `L2b`.
+
+  See [docs/telemetry.md](docs/telemetry.md).
 
 ## License
 
