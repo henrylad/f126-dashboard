@@ -73,7 +73,7 @@ public sealed class UdpPacketSource(IOptions<PitWallOptions> options, ILogger<Ud
         return done.Task;
     }
 
-    private static void Receive(Socket socket, PacketHandler onPacket, CancellationToken ct)
+    private void Receive(Socket socket, PacketHandler onPacket, CancellationToken ct)
     {
         // Closing the socket is what wakes a blocked receive when the server stops.
         using var stop = ct.Register(socket.Dispose);
@@ -89,6 +89,14 @@ public sealed class UdpPacketSource(IOptions<PitWallOptions> options, ILogger<Ud
             catch (Exception e) when (e is ObjectDisposedException or SocketException && ct.IsCancellationRequested)
             {
                 return;
+            }
+            catch (SocketException e)
+            {
+                // E.g. a connection reset reported for an earlier datagram: the socket still works.
+                logger.ReceiveFailed(e);
+                // Should it keep failing, don't spin a core and flood the log.
+                Thread.Sleep(100);
+                continue;
             }
             onPacket(buffer.AsSpan(0, length));
         }
