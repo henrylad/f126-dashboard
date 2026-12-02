@@ -43,4 +43,7 @@ internal static partial class Log
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Receiving a UDP packet failed; carrying on")]
     public static partial void ReceiveFailed(this ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Keeping the latest game sessions in {Dir} (up to {MaxMb} MB; --no-auto-record turns it off)")]
+    public static partial void AutoRecording(this ILogger logger, string dir, int maxMb);
 }

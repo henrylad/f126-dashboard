@@ -125,6 +125,11 @@ The container runs on its own `pitwall` bridge network and publishes the dashboa
 e.g. `PITWALL_HTTP_PORT=8080 docker compose up -d`. Recordings land in `./recordings`, and
 your lap library in `./data`.
 
+The server also keeps your latest game sessions on its own in `./recordings/auto`
+(compressed, about 3 GB at most, oldest dropped first). If a session comes out wrong,
+replay it with `--replay recordings/auto/<file>.f1rec.gz` to see what happened.
+`--no-auto-record` turns this off.
+
 ### Game settings
 
 In F1 25: **Settings → Telemetry Settings**
@@ -149,7 +154,8 @@ sudo firewall-cmd --permanent --add-port=20777/udp # permanently
 
 ```bash
 dotnet run -- --record session.f1rec   # save raw packets while driving
-dotnet run -- --replay session.f1rec   # replay them later (loops)
+dotnet run -- --replay session.f1rec   # replay them later (loops); .f1rec.gz works too
+dotnet run -- --no-auto-record         # don't keep the latest sessions in recordings/auto
 dotnet run -- --udp-port 20778 --port 8080
 dotnet run -- --data laps.db           # where the lap library lives (default data/pitwall.db)
 dotnet run -- --no-save-laps           # don't keep laps from this run

@@ -9,6 +9,7 @@ namespace PitWall.Server.Configuration;
 ///   --sim                 PitWall:Source=Sim
 ///   --replay &lt;file&gt;       PitWall:Source=Replay, PitWall:ReplayPath=&lt;file&gt;
 ///   --record &lt;file&gt;       PitWall:RecordPath=&lt;file&gt;
+///   --no-auto-record      PitWall:AutoRecordDir=  (don't keep the latest sessions in recordings/auto)
 ///   --udp-port &lt;n&gt;        PitWall:UdpPort=&lt;n&gt;
 ///   --port &lt;n&gt;            urls=http://0.0.0.0:&lt;n&gt;
 ///   --data &lt;file&gt;         PitWall:DataPath=&lt;file&gt;
@@ -36,6 +37,9 @@ public static class CommandLine
                     break;
                 case "--record":
                     result.Add($"--{PitWallOptions.Section}:RecordPath={Value()}");
+                    break;
+                case "--no-auto-record":
+                    result.Add($"--{PitWallOptions.Section}:AutoRecordDir=");
                     break;
                 case "--udp-port":
                     result.Add($"--{PitWallOptions.Section}:UdpPort={Value()}");

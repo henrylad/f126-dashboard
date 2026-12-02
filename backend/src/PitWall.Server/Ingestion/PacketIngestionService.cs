@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using PitWall.Core.Live;
 using PitWall.Server.Configuration;
 using PitWall.Server.Realtime;
 using PitWall.Server.Recording;
@@ -15,8 +16,13 @@ public sealed class PacketIngestionService(
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var recorder = options.Value.RecordPath is { Length: > 0 } path ? new PacketRecorder(path, time) : null;
+        var o = options.Value;
+        using var recorder = o.RecordPath is { Length: > 0 } path ? new PacketRecorder(path, time) : null;
         if (recorder is not null) logger.Recording(recorder.Path);
+        using var auto = o.Source == TelemetrySource.Udp && o.AutoRecordDir is { Length: > 0 } dir
+            ? new RollingRecorder(dir, o.AutoRecordMaxMb * 1024L * 1024, time)
+            : null;
+        if (auto is not null) logger.AutoRecording(o.AutoRecordDir!, o.AutoRecordMaxMb);
 
         try
         {
@@ -24,6 +30,7 @@ public sealed class PacketIngestionService(
             {
                 hub.Ingest(packet);
                 recorder?.Write(packet);
+                auto?.Write(packet);
             }, stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
