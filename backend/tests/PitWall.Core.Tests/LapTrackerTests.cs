@@ -294,6 +294,30 @@ public class LapTrackerTests
     }
 
     [Fact]
+    public void Laps_in_progress_restarted_after_a_failure_record_on_as_partial()
+    {
+        var tracker = new LapTracker();
+        var car = new PitDriver(tracker);
+        long lastLapMs = 0;
+        for (var lap = 1; lap <= 4; lap++)
+        {
+            for (var f = 0; f * 50.0 / 30 < Len; f++)
+            {
+                car.Frame(lap, f * 50.0 / 30, f * FrameMs, lastLapMs: lastLapMs);
+                // Recording failed halfway round lap 2.
+                if (lap == 2 && f * 50.0 / 30 is >= 1200 and < 1200 + 50.0 / 30) tracker.RestartLapsInProgress();
+            }
+            lastLapMs = 50_000;
+        }
+
+        // Lap 1 wasn't seen from the line; lap 2 only from halfway; lap 3 in full.
+        Assert.Equal([LapKind.Partial, LapKind.Partial, LapKind.Timed], tracker.Laps.Select(l => l.Kind));
+        Assert.Equal([1, 2, 3], tracker.Laps.Select(l => l.Number));
+        Assert.True(tracker.Laps[1].Samples[0].D >= 1200);
+        Assert.NotEmpty(tracker.Current);
+    }
+
+    [Fact]
     public void A_new_session_starts_a_new_generation()
     {
         var tracker = new LapTracker();

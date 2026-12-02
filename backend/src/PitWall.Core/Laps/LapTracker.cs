@@ -177,6 +177,9 @@ public sealed class LapTracker
         _archive.Record(car, session, setup, detail);
     }
 
+    /// <summary>Starts every car's lap in progress over; finished laps are kept. See <see cref="LapArchive.RestartLapsInProgress"/>.</summary>
+    public void RestartLapsInProgress() => _archive.RestartLapsInProgress();
+
     public LapHistory History() => new()
     {
         SessionUid = SessionUid,

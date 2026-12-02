@@ -40,13 +40,58 @@ public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider 
     private SetupInfo? _sentSetup;
     private TyreSetsInfo? _sentTyreSets;
 
+    /// <summary>
+    /// Folds in one packet. A packet that fails is logged and skipped: one bad packet or
+    /// lap must never stop the server, which would lose the whole session.
+    /// </summary>
     public void Ingest(ReadOnlySpan<byte> packet)
     {
         lock (_gate)
         {
-            // Every car is recorded at the game's full rate, frame by frame.
-            if (_aggregator.Ingest(packet) is { } frame) _laps.RecordFrame(frame);
+            GameFrame? frame;
+            try
+            {
+                frame = _aggregator.Ingest(packet);
+            }
+#pragma warning disable CA1031 // Logged; the next packet goes on as normal.
+            catch (Exception e)
+#pragma warning restore CA1031
+            {
+                ReportIngestFailure(e, "the aggregator");
+                return;
+            }
+            if (frame is null) return;
+            try
+            {
+                // Every car is recorded at the game's full rate, frame by frame.
+                _laps.RecordFrame(frame);
+            }
+#pragma warning disable CA1031 // Logged; the laps in progress start over.
+            catch (Exception e)
+#pragma warning restore CA1031
+            {
+                ReportIngestFailure(e, "the lap tracker");
+                // A lap half recorded when it failed can't be trusted: start every car's lap over.
+                _laps.RestartLapsInProgress();
+            }
         }
+    }
+
+    /// <summary>How often the same failure is logged at most; a failure that repeats every packet would flood the log.</summary>
+    private static readonly TimeSpan FailureReportEvery = TimeSpan.FromMinutes(1);
+    private readonly Dictionary<string, (long At, int Suppressed)> _failures = [];
+
+    private void ReportIngestFailure(Exception e, string stage)
+    {
+        var site = $"{stage}|{e.GetType().FullName}|{e.TargetSite}";
+        var now = time.GetTimestamp();
+        if (_failures.TryGetValue(site, out var last) && time.GetElapsedTime(last.At, now) < FailureReportEvery)
+        {
+            _failures[site] = (last.At, last.Suppressed + 1);
+            return;
+        }
+        _failures[site] = (now, 0);
+        logger.IngestFailed(e, stage, last.Suppressed);
     }
 
     /// <summary>Takes a snapshot, updates the lap history and sends both to every dashboard.</summary>

@@ -99,6 +99,23 @@ internal sealed class LapArchive(MiniSectorTimer minis)
         _framePool.Clear();
     }
 
+    /// <summary>
+    /// Starts every car's lap in progress over, as if each car had just been seen: its
+    /// samples and frames are dropped and the next lap counts as partial. For when
+    /// recording a frame failed halfway, leaving the laps in progress inconsistent.
+    /// </summary>
+    public void RestartLapsInProgress()
+    {
+        foreach (var r in _recorders.Values)
+        {
+            r.Prev = null;
+            r.Current.Clear();
+            r.Detail = new LapBuffer<FrameSample>(_framePool);
+            r.CurrentChangedFrom = 0;
+            r.Flags = new LapFlags(fromLine: false);
+        }
+    }
+
     public void Clear()
     {
         _recorders.Clear();

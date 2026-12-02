@@ -37,4 +37,10 @@ internal static partial class Log
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Broadcast tick failed")]
     public static partial void TickFailed(this ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "A telemetry packet failed in {Stage} ({Suppressed} more like it since the last report); carrying on with the next")]
+    public static partial void IngestFailed(this ILogger logger, Exception exception, string stage, int suppressed);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Receiving a UDP packet failed; carrying on")]
+    public static partial void ReceiveFailed(this ILogger logger, Exception exception);
 }
