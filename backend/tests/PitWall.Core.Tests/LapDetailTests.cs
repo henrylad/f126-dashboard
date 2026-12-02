@@ -19,8 +19,8 @@ public class LapDetailTests
 
         var w = LapDetail.Wheels(frames)!;
 
-        Assert.Equal(95, w.SurfaceAvg[0]);
-        Assert.Equal(100, w.SurfaceMax[0]);
+        Assert.Equal(95, w.SurfaceAvg![0]);
+        Assert.Equal(100, w.SurfaceMax![0]);
         Assert.Equal(900, w.BrakeMax[2]);
     }
 
@@ -48,12 +48,36 @@ public class LapDetailTests
     [Fact]
     public void Leaves_slip_empty_without_extended_motion()
     {
-        var w = LapDetail.Wheels(Frames((_, f) => f with { TyreSurface = new(90, 90, 95, 95) }))!;
+        var w = LapDetail.Wheels(Frames((d, f) => f with { TyreSurface = new(d < 500 ? 88 : 92, 90, 95, 95) }))!;
 
-        Assert.Equal(95, w.SurfaceAvg[2]);
+        Assert.Equal(95, w.SurfaceAvg![2]);
         Assert.Null(w.SpinMax);
         Assert.Null(w.LockMax);
         Assert.Null(w.SlipPct);
+    }
+
+    [Fact]
+    public void Leaves_out_the_fixed_tyre_values_the_game_sends_for_ai_cars()
+    {
+        var w = LapDetail.Wheels(Frames((_, f) => f with
+        {
+            TyreSurface = new(100, 100, 100, 100), TyreInner = new(95, 95, 95, 95), TyrePressure = new(21.9f, 21.9f, 23.3f, 23.3f),
+            BrakeTemp = new(900, 900, 950, 950),
+        }))!;
+
+        Assert.Null(w.SurfaceAvg);
+        Assert.Null(w.InnerMax);
+        Assert.Null(w.PressureAvg);
+        Assert.Equal(950, w.BrakeMax[2]);
+    }
+
+    [Fact]
+    public void Ignores_wheel_slip_at_walking_pace()
+    {
+        // A standing start: 287 % slip while the car barely moves, then normal running.
+        var w = LapDetail.Wheels(Frames((d, f) => f with { Speed = d < 30 ? 5 : 180, Slip = new(d < 30 ? 287 : 6, 0, 0, 0) }))!;
+
+        Assert.Equal(6, w.SpinMax![0]);
     }
 
     [Fact]

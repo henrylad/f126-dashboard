@@ -159,13 +159,13 @@ export interface EnergySegment {
 
 /** Per wheel, ordered [RL, RR, FL, FR]. */
 export interface LapWheelStats {
-  /** Tyre surface and carcass temperature, °C. */
-  surfaceAvg: Wheels<number>;
-  surfaceMax: Wheels<number>;
-  innerAvg: Wheels<number>;
-  innerMax: Wheels<number>;
-  /** PSI */
-  pressureAvg: Wheels<number>;
+  /** Tyre surface and carcass temperature, °C; null where the game sent fixed values (AI cars). */
+  surfaceAvg: Wheels<number> | null;
+  surfaceMax: Wheels<number> | null;
+  innerAvg: Wheels<number> | null;
+  innerMax: Wheels<number> | null;
+  /** PSI; null like the temperatures. */
+  pressureAvg: Wheels<number> | null;
   /** Brake temperature, °C. */
   brakeMax: Wheels<number>;
   /** Highest wheelspin and deepest lock, positive slip ratios in %; null on other drivers' laps. */

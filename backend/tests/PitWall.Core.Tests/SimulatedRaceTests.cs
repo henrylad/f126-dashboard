@@ -223,15 +223,15 @@ public class SimulatedRaceTests
         var wheels = laps.PlayerBestLap!.Wheels;
 
         Assert.NotNull(wheels);
-        Assert.Equal(4, wheels.SurfaceAvg.Count);
+        Assert.Equal(4, wheels.SurfaceAvg!.Count);
         Assert.All(wheels.SurfaceAvg, t => Assert.InRange(t, 60, 130));
         Assert.All(wheels.BrakeMax, t => Assert.True(t > 300));
-        Assert.All(wheels.PressureAvg, p => Assert.InRange(p, 18, 30));
+        Assert.All(wheels.PressureAvg!, p => Assert.InRange(p, 18, 30));
         Assert.True(wheels.LockMax!.Max() > 1);
         Assert.True(wheels.RideFrontMin > 0);
         var theirs = laps.DriverBests()[0].Wheels;
         Assert.NotNull(theirs);
-        Assert.All(theirs.SurfaceAvg, t => Assert.InRange(t, 60, 130));
+        Assert.All(theirs.SurfaceAvg!, t => Assert.InRange(t, 60, 130));
         Assert.Null(theirs.SpinMax);
         Assert.Null(theirs.BalanceDeg);
         Assert.NotNull(laps.DriverBests()[0].Energy);

@@ -7,14 +7,17 @@ namespace PitWall.Core.Laps;
 /// </summary>
 public sealed record LapWheelStats
 {
-    /// <summary>Tyre surface temperature, °C.</summary>
-    public required IReadOnlyList<double> SurfaceAvg { get; init; }
-    public required IReadOnlyList<double> SurfaceMax { get; init; }
-    /// <summary>Tyre carcass (inner) temperature, °C.</summary>
-    public required IReadOnlyList<double> InnerAvg { get; init; }
-    public required IReadOnlyList<double> InnerMax { get; init; }
-    /// <summary>PSI.</summary>
-    public required IReadOnlyList<double> PressureAvg { get; init; }
+    /// <summary>
+    /// Tyre surface temperature, °C. Null when the game sent fixed values all lap, as it does
+    /// for AI cars (e.g. 90 °C on softs, 100 °C on mediums, 105 °C on hards).
+    /// </summary>
+    public required IReadOnlyList<double>? SurfaceAvg { get; init; }
+    public required IReadOnlyList<double>? SurfaceMax { get; init; }
+    /// <summary>Tyre carcass (inner) temperature, °C; null like <see cref="SurfaceAvg"/>.</summary>
+    public required IReadOnlyList<double>? InnerAvg { get; init; }
+    public required IReadOnlyList<double>? InnerMax { get; init; }
+    /// <summary>PSI; null like <see cref="SurfaceAvg"/>.</summary>
+    public required IReadOnlyList<double>? PressureAvg { get; init; }
     /// <summary>Brake temperature, °C.</summary>
     public required IReadOnlyList<double> BrakeMax { get; init; }
     /// <summary>
@@ -76,6 +79,9 @@ public static class LapDetail
     /// <summary>Slip ratio beyond which a wheel counts as spinning or locking, %.</summary>
     public const double SlipLimitPct = 10;
 
+    /// <summary>Slip ratio is divided by the car's speed, so it means nothing below this (a standing start reads 300 %), km/h.</summary>
+    public const double SlipMinKmh = 30;
+
     /// <summary>Lateral G above which the car counts as cornering for the balance figures.</summary>
     public const double CorneringG = 1.0;
 
@@ -95,6 +101,8 @@ public static class LapDetail
         var pressureSum = new double[4];
         var surfaceMax = new double[4];
         var innerMax = new double[4];
+        double[] surfaceMin = [double.MaxValue, double.MaxValue, double.MaxValue, double.MaxValue];
+        double[] innerMin = [.. surfaceMin];
         var brakeMax = new double[4];
         var spin = new double[4];
         var lockMax = new double[4];
@@ -117,10 +125,15 @@ public static class LapDetail
                 pressureSum[w] += f.TyrePressure[w] * ds;
                 surfaceMax[w] = Math.Max(surfaceMax[w], f.TyreSurface[w]);
                 innerMax[w] = Math.Max(innerMax[w], f.TyreInner[w]);
+                surfaceMin[w] = Math.Min(surfaceMin[w], f.TyreSurface[w]);
+                innerMin[w] = Math.Min(innerMin[w], f.TyreInner[w]);
                 brakeMax[w] = Math.Max(brakeMax[w], f.BrakeTemp[w]);
-                spin[w] = Math.Max(spin[w], f.Slip[w]);
-                lockMax[w] = Math.Max(lockMax[w], -f.Slip[w]);
-                if (Math.Abs(f.Slip[w]) > SlipLimitPct) slipDist[w] += ds;
+                if (f.Speed >= SlipMinKmh)
+                {
+                    spin[w] = Math.Max(spin[w], f.Slip[w]);
+                    lockMax[w] = Math.Max(lockMax[w], -f.Slip[w]);
+                    if (Math.Abs(f.Slip[w]) > SlipLimitPct) slipDist[w] += ds;
+                }
                 onKerb |= IsKerb(f.Surface[w]);
                 off |= IsOffTrack(f.Surface[w]);
             }
@@ -143,13 +156,15 @@ public static class LapDetail
 
         double[] Avg(double[] sums) => [.. sums.Select(x => Round(x / dist, 1))];
         double[] Rounded(double[] v) => [.. v.Select(x => Round(x, 1))];
+        // Real tyres warm and cool over a lap; the game's stand-in values for AI cars never move.
+        var placeholder = Enumerable.Range(0, 4).All(w => surfaceMax[w] - surfaceMin[w] < 0.5 && innerMax[w] - innerMin[w] < 0.5);
         return new LapWheelStats
         {
-            SurfaceAvg = Avg(surfaceSum),
-            SurfaceMax = Rounded(surfaceMax),
-            InnerAvg = Avg(innerSum),
-            InnerMax = Rounded(innerMax),
-            PressureAvg = [.. pressureSum.Select(x => Round(x / dist, 2))],
+            SurfaceAvg = placeholder ? null : Avg(surfaceSum),
+            SurfaceMax = placeholder ? null : Rounded(surfaceMax),
+            InnerAvg = placeholder ? null : Avg(innerSum),
+            InnerMax = placeholder ? null : Rounded(innerMax),
+            PressureAvg = placeholder ? null : [.. pressureSum.Select(x => Round(x / dist, 2))],
             BrakeMax = Rounded(brakeMax),
             SpinMax = hasMotion ? Rounded(spin) : null,
             LockMax = hasMotion ? Rounded(lockMax) : null,

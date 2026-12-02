@@ -548,8 +548,11 @@ laps.csv         One row per lap. group = yours / driver best. kind = timed (cle
                  pressure, peak brake temperature, highest wheelspin and deepest lock
                  (slip ratio %), share of the lap beyond 10 % slip; lowest front and
                  rear ride height; share of the lap with a wheel on a kerb / off track.
-                 Other drivers' fastest laps have the temperatures, pressures and
-                 kerbs too, but no slip, ride height or balance (only your car sends it).
+                 Other drivers' fastest laps have the kerbs and brake temperatures too,
+                 but no slip, ride height or balance (only your car sends it). Their tyre
+                 temperatures and pressures are empty when the game sent fixed stand-in
+                 values all lap, as it does for AI cars (e.g. 90 C on softs).
+                 Slip only counts above 30 km/h (at a standing start it reads 300 %).
                  balance_deg: mean front-minus-rear slip angle while cornering (> 1 G);
                  above 0 = understeer, below 0 = oversteer. understeer_pct /
                  oversteer_pct: share of cornering beyond 1 deg either way.
