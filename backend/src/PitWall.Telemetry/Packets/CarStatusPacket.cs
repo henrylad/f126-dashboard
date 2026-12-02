@@ -35,7 +35,7 @@ public struct CarStatusData
     public float EnginePowerMguk;
     /// <summary>Joules.</summary>
     public float ErsStoreEnergy;
-    /// <summary>0 none, 1 medium, 2 hotlap, 3 overtake/boost.</summary>
+    /// <summary>0 none, 1 medium, 2 hotlap, 3 Boost (spec v1.1 renamed it from "overtake"; 2026 overtake mode is packet 16).</summary>
     public byte ErsDeployMode;
     public float ErsHarvestedThisLapMguk;
     public float ErsHarvestedThisLapMguh;

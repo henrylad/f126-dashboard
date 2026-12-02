@@ -12,8 +12,8 @@ public static class PacketFormat
     public const int DefaultPort = 20777;
 
     /// <summary>
-    /// The 2026 format sends G-forces as int16 instead of float. The official scale
-    /// factor could not be verified; adjust here if the G meter reads wrong in-game.
+    /// The 2026 format sends G-forces as int16 instead of float, in thousandths of a G
+    /// (the 2026 Season Pack UDP specification v1.1 divides by 1000).
     /// </summary>
     public const float GForceScale = 1000f;
 

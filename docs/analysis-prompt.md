@@ -45,7 +45,7 @@ There are four kinds of export:
    - kind: timed = valid timed lap; invalid/out/in/pit/partial aren't comparable.
    - distance_m = position on the lap from the line, time_ms = lap time there.
    - ers_j = battery charge in joules (full = 4,000,000 J = 4 MJ).
-   - ers_mode: 0 None, 1 Medium, 2 Hotlap, 3 Boost (overtake).
+   - ers_mode: 0 None, 1 Medium, 2 Hotlap, 3 Boost (not the same as 2026 overtake mode).
    - g_lat/g_lon: G-forces; g_lon below zero is braking.
    - slip_*_pct: mean wheel slip per axle, only on my own laps (empty for
      other drivers and laps from before this was recorded).
@@ -246,7 +246,7 @@ Es gibt vier Arten von Exporten:
    - distance_m = Position auf der Runde ab Start/Ziel, time_ms = Rundenzeit an
      dieser Stelle.
    - ers_j = Batterieladung in Joule (voll = 4.000.000 J = 4 MJ).
-   - ers_mode: 0 None, 1 Medium, 2 Hotlap, 3 Boost (Overtake).
+   - ers_mode: 0 None, 1 Medium, 2 Hotlap, 3 Boost (nicht dasselbe wie der Overtake-Modus von 2026).
    - g_lat/g_lon: G-Kräfte; g_lon unter null heißt Bremsen.
    - slip_*_pct: mittlerer Radschlupf pro Achse, nur bei meinen eigenen Runden
      (leer bei anderen Fahrern und bei älteren Runden).

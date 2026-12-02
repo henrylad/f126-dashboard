@@ -197,8 +197,8 @@ buffer and CSV export; `npm run typecheck` checks the rest.
 
 ## Known unknowns
 
-- The 2026 format sends G-forces as int16. The scale factor isn't confirmed; it's
-  `GForceScale` in `backend/src/PitWall.Telemetry/PacketFormat.cs` — adjust if the G readout looks off in-game.
+- The 2026 format sends G-forces as int16 in thousandths of a G (spec v1.1); that's
+  `GForceScale` in `backend/src/PitWall.Telemetry/PacketFormat.cs`.
 - ERS percentage assumes a 4 MJ store (`ERS_MAX_J` in `frontend/src/api/types.ts`).
 - Extended motion (packet 13), car setups (packet 5) and tyre sets (packet 12) follow the
   published layouts but haven't been checked against a real capture yet. Suspension travel
