@@ -9,8 +9,11 @@ a Linux or macOS terminal.
 ```bash
 git clone https://github.com/henrylad/f126-dashboard.git
 cd f126-dashboard
-docker compose up -d --build
+docker compose up -d
 ```
+
+This pulls the published image (`ghcr.io/henrylad/f126-dashboard`). To build it from your
+own checkout instead, use `docker compose up -d --build`.
 
 1. Open **<http://localhost:5173>** (from another device: `http://<this PC's IP>:5173`).
 2. In F1 25 go to **Settings → Telemetry Settings** and set *UDP Telemetry* **On**,
@@ -20,7 +23,7 @@ docker compose up -d --build
 
 | | |
 |---|---|
-| Update | `git pull` then `docker compose up -d --build` |
+| Update | `git pull`, `docker compose pull` then `docker compose up -d` |
 | Stop | `docker compose down` |
 | No game? Simulated race | `docker compose down` then `docker compose run --rm --service-ports pitwall --sim` (Ctrl+C to stop) |
 | Logs | `docker compose logs -f` |
@@ -118,6 +121,11 @@ docker compose up -d                                          # live telemetry
 docker compose run --rm --service-ports pitwall --sim         # simulator
 docker compose run --rm --service-ports pitwall --record recordings/race.f1rec
 ```
+
+Each version tag (`v1.2.0`) publishes the image to the GitHub Container Registry as
+`ghcr.io/henrylad/f126-dashboard`, tagged `1.2.0`, `1.2` and `latest`
+(.github/workflows/docker-publish.yml). Compose uses `latest`; pin a version by changing
+`image:` in compose.yaml. `docker compose up -d --build` builds from the checkout instead.
 
 The container runs on its own `pitwall` bridge network and publishes the dashboard on
 `5173/tcp` and the telemetry port on `20777/udp`. Point the game at **your PC's LAN IP**

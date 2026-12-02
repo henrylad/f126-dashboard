@@ -1,10 +1,12 @@
-# Live:       docker compose up -d
+# Live:       docker compose up -d                (pulls the published image)
+# Update:     docker compose pull && docker compose up -d
+# From source: docker compose up -d --build
 # Simulator:  docker compose run --rm --service-ports pitwall --sim
 # Record:     docker compose run --rm --service-ports pitwall --record recordings/race.f1rec
 services:
   pitwall:
-    build: .
-    image: f1-pitwall
+    image: ghcr.io/henrylad/f126-dashboard:latest
+    build: .                                  # only used with --build
     container_name: f1-pitwall
     restart: unless-stopped
     ports:
