@@ -85,8 +85,10 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
     /// </summary>
     public SessionField? Field(string sessionUid)
     {
-        if (sessionUid == _sessionUid.ToString(CultureInfo.InvariantCulture)) return Field();
-        return _finished.FindLast(f => f.SessionUid == sessionUid);
+        var kept = _finished.Find(f => f.SessionUid == sessionUid);
+        if (sessionUid != _sessionUid.ToString(CultureInfo.InvariantCulture)) return kept;
+        // The game came back to a session after a detour: what was kept and what came since.
+        return kept is null ? Field() : kept.Then(Field());
     }
 
     /// <summary>Folds in one packet.</summary>
@@ -108,6 +110,8 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         if (status != DecodeStatus.Ok) return null;
 
         _wrongFormat = null;
+        // Not a session (the game between sessions): it must not end the one being recorded.
+        if (header.SessionUid == 0) return null;
         if (header.SessionUid != _sessionUid) Reset(header.SessionUid);
         // The overall frame identifier never goes back, not even after a flashback.
         GameFrame? completed = null;
@@ -298,7 +302,15 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         // Keep what the ending session recorded; sessions with nothing in them (menus) aren't worth a slot.
         if (_session is not null || _log.Events.Count > 0 || Array.Exists(_history, h => h is not null))
         {
-            _finished.Add(Field());
+            // A session the game has left before (A → B → A → B) keeps one entry that grows.
+            var field = Field();
+            var kept = _finished.FindIndex(f => f.SessionUid == field.SessionUid);
+            if (kept >= 0)
+            {
+                field = _finished[kept].Then(field);
+                _finished.RemoveAt(kept);
+            }
+            _finished.Add(field);
             if (_finished.Count > FinishedSessionsKept) _finished.RemoveAt(0);
         }
         _sessionUid = uid;

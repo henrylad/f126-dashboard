@@ -95,6 +95,44 @@ public class AggregatorTests
     }
 
     [Fact]
+    public void A_session_the_game_comes_back_to_keeps_what_it_had()
+    {
+        var state = new TelemetryAggregator(TelemetrySource.Udp, TimeProvider.System);
+        state.Ingest(PacketCodec.Encode(new SessionPacket { Header = Header(PacketId.Session), TrackLength = 5000 }));
+        state.Ingest(PacketCodec.Encode(new EventPacket { Header = Header(PacketId.Event), Code = EventCode.From("SSTA") }));
+        var history = new SessionHistoryPacket { Header = Header(PacketId.SessionHistory), CarIdx = 3, NumLaps = 1 };
+        history.Laps[0] = new LapHistoryData { LapTimeInMs = 90_000 };
+        state.Ingest(PacketCodec.Encode(history));
+
+        // A detour to another session id and back (A → B → A), then again (→ B → A).
+        for (var round = 0; round < 2; round++)
+        {
+            state.Ingest(PacketCodec.Encode(new EventPacket { Header = Header(PacketId.Event, frame: 2, session: 8), Code = EventCode.From("SSTA") }));
+            state.Ingest(PacketCodec.Encode(new EventPacket { Header = Header(PacketId.Event, frame: 3), Code = EventCode.From("FTLP") }));
+        }
+
+        var field = state.Field("7")!;
+        Assert.Equal(["SSTA", "FTLP", "FTLP"], field.Events.Select(e => e.Code));
+        Assert.Equal(90_000, Assert.Single(field.History).Laps.Single().TimeMs);
+        Assert.NotNull(field.Settings);
+        // Each session keeps one entry, however often the game switched between them.
+        Assert.NotNull(state.Field("8"));
+    }
+
+    [Fact]
+    public void Packets_without_a_session_id_dont_end_the_session()
+    {
+        var state = new TelemetryAggregator(TelemetrySource.Udp, TimeProvider.System);
+        state.Ingest(PacketCodec.Encode(new SessionPacket { Header = Header(PacketId.Session), TrackLength = 5000 }));
+        state.Ingest(PacketCodec.Encode(new EventPacket { Header = Header(PacketId.Event), Code = EventCode.From("SSTA") }));
+
+        state.Ingest(PacketCodec.Encode(new EventPacket { Header = Header(PacketId.Event, frame: 2, session: 0), Code = EventCode.From("BUTN") }));
+
+        Assert.Equal("7", state.Snapshot().Session?.Uid);
+        Assert.Equal("SSTA", Assert.Single(state.Field("7")!.Events).Code);
+    }
+
+    [Fact]
     public void Keeps_only_the_last_few_finished_sessions()
     {
         var state = new TelemetryAggregator(TelemetrySource.Udp, TimeProvider.System);

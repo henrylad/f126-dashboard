@@ -21,6 +21,23 @@ public sealed record SessionField(
     public IReadOnlyList<ConditionSample> Conditions { get; init; } = [];
     /// <summary>Assists and rules of the session; null before the session packet.</summary>
     public SessionSettings? Settings { get; init; }
+
+    /// <summary>
+    /// This session's field followed by more of the same session, recorded after the game
+    /// had briefly moved to another session id and back: what each car reported last
+    /// wins, and the logs carry on.
+    /// </summary>
+    public SessionField Then(SessionField later) => new(SessionUid,
+        [.. History.Where(h => later.History.All(l => l.CarIdx != h.CarIdx)).Concat(later.History).OrderBy(h => h.CarIdx)],
+        later.Classification.Count > 0 ? later.Classification : Classification,
+        [.. Events, .. later.Events])
+    {
+        Damage = [.. Damage, .. later.Damage],
+        PitStops = [.. PitStops, .. later.PitStops],
+        TyreSets = [.. TyreSets.Where(t => later.TyreSets.All(l => l.CarIdx != t.CarIdx)).Concat(later.TyreSets).OrderBy(t => t.CarIdx)],
+        Conditions = [.. Conditions, .. later.Conditions],
+        Settings = later.Settings ?? Settings,
+    };
 }
 
 /// <summary>
