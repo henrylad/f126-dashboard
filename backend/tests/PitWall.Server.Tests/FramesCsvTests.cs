@@ -34,7 +34,7 @@ public class FramesCsvTests
         Assert.Equal(("L7", "7", "timed"), (row["lap"], row["lap_number"], row["kind"]));
         Assert.Equal(("123.457", "812.25", "15433", "287.5"), (row["session_time_s"], row["distance_m"], row["time_ms"], row["speed_kmh"]));
         Assert.Equal(("3", "850", ""), (row["position"], row["gap_ahead_ms"], row["ahead_m"]));
-        Assert.Equal(("boost", "true"), (row["ers_mode"], row["overtake"]));
+        Assert.Equal(("boost", "true", "false"), (row["ers_mode"], row["overtake"], row["overtake_available"]));
         Assert.Equal(("14.25", "-1"), (row["slip_rl_pct"], row["slip_fl_pct"]));
         Assert.Equal("103", row["tyre_surface_fr_c"]);
         Assert.Equal(("rumble strip", "grass"), (row["surface_rr"], row["surface_fr"]));

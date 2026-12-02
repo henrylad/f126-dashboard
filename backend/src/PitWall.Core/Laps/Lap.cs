@@ -13,7 +13,10 @@ namespace PitWall.Core.Laps;
 /// <param name="Pos">Race position; 0 on laps recorded before positions were kept.</param>
 /// <param name="GapMs">Race interval to the car one position ahead, ms (0 for the leader).</param>
 /// <param name="AheadM">Metres to the nearest car physically ahead on track; null when none or in the pits.</param>
-/// <param name="Ot">2026 overtake mode active (the extra deployment near a car ahead).</param>
+/// <param name="Ot">
+/// 2026 overtake mode for this lap (the game's "overtake active"): earned at the detection
+/// point within 1 s of the car ahead and kept for the lap; always on in qualifying.
+/// </param>
 /// <param name="Aero">Active aero: 0 corner mode, 1 straight mode.</param>
 /// <param name="X">World position in metres (Y is up); all zero on laps recorded before positions were kept.</param>
 public readonly record struct Sample(
@@ -126,7 +129,7 @@ public sealed record Lap
     public IReadOnlyList<EnergySegment>? Energy { get; init; }
     /// <summary>Every lift-and-coast stretch; your laps recorded by frame only.</summary>
     public IReadOnlyList<CoastZone>? Coasts { get; init; }
-    /// <summary>Where Boost and overtake mode were switched on and off; your laps recorded by frame only.</summary>
+    /// <summary>Where Boost was switched on and off and overtake mode earned and lost; laps recorded by frame only.</summary>
     public IReadOnlyList<ErsAction>? ErsActions { get; init; }
     /// <summary>Settings you changed and flags you were shown during the lap; your laps recorded by frame only.</summary>
     public IReadOnlyList<LapChange>? Changes { get; init; }

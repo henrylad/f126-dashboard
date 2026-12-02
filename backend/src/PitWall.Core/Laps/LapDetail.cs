@@ -61,7 +61,7 @@ public sealed record EnergySegment(
 public sealed record CoastZone(double FromM, double ToM, double Ms, double EntryKmh, double ExitKmh, double HarvestedJ, bool IntoBraking);
 
 /// <summary>A change of ERS deployment: Boost or overtake mode switched on or off, or a new deploy mode.</summary>
-/// <param name="What">"boost on", "boost off", "overtake on", "overtake off" or "mode none/medium/hotlap".</param>
+/// <param name="What">"boost on", "boost off", "overtake earned", "overtake lost" or "mode none/medium/hotlap".</param>
 /// <param name="ErsJ">Battery charge at that moment, J.</param>
 public sealed record ErsAction(double D, double T, string What, double ErsJ);
 
@@ -256,7 +256,8 @@ public static class LapDetail
                 else if (p.ErsMode == 3) actions.Add(At("boost off"));
                 if (f.ErsMode != 3) actions.Add(At($"mode {(f.ErsMode < ModeNames.Length ? ModeNames[f.ErsMode] : f.ErsMode.ToString(System.Globalization.CultureInfo.InvariantCulture))}"));
             }
-            if (f.Overtake != p.Overtake) actions.Add(At(f.Overtake ? "overtake on" : "overtake off"));
+            // Overtake mode is earned or lost once a lap, at the detection point.
+            if (f.Overtake != p.Overtake) actions.Add(At(f.Overtake ? "overtake earned" : "overtake lost"));
         }
         return actions;
     }

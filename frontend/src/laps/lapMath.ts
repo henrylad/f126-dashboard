@@ -124,7 +124,7 @@ export interface LapChange {
 export interface ErsAction {
   d: number;
   t: number;
-  /** "boost on" | "boost off" | "overtake on" | "overtake off" | "mode none/medium/hotlap" */
+  /** "boost on" | "boost off" | "overtake earned" | "overtake lost" | "mode none/medium/hotlap" */
   what: string;
   /** Battery charge at that moment, J. */
   ersJ: number;

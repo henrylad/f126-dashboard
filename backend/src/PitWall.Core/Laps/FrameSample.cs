@@ -60,7 +60,15 @@ public readonly record struct FrameSample
     public float IceKw { get; init; }
     /// <summary>MGU-K power, kW; negative while harvesting.</summary>
     public float MgukKw { get; init; }
+    /// <summary>
+    /// 2026 overtake mode for this lap: the game's "overtake active" flag. It changes only
+    /// at the detection point (earned there within 1 s of the car ahead, kept for the
+    /// lap) and is always on in qualifying and practice.
+    /// </summary>
     public bool Overtake { get; init; }
+    /// <summary>The game's "overtake available" flag, sent next to <see cref="Overtake"/>.</summary>
+    public bool OvertakeAvailable { get; init; }
+    /// <summary>Active aero: 0 corner mode, 1 straight mode.</summary>
     public byte Aero { get; init; }
 
     // Settings you change while driving, and the flag you are shown

@@ -310,7 +310,7 @@ public class SimulatedRaceTests
     public void Overtake_mode_stays_on_once_switched_on()
     {
         var (_, laps) = Run(seconds: 200);
-        var actions = laps.DriverBests().Concat(laps.Laps).SelectMany(l => l.ErsActions ?? []).Where(a => a.What == "overtake on").Count();
+        var actions = laps.DriverBests().Concat(laps.Laps).SelectMany(l => l.ErsActions ?? []).Where(a => a.What == "overtake earned").Count();
         var laps2 = laps.DriverBests().Count + laps.Laps.Count;
 
         // A few activations per lap, not one every few metres.

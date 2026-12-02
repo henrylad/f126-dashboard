@@ -21,7 +21,7 @@ public static class FramesCsv
     [
         "lap", "lap_number", "kind", "session_time_s", "distance_m", "time_ms", "speed_kmh", "throttle", "brake", "steer",
         "clutch", "gear", "rpm", "g_lat", "g_lon", "g_vert", "x", "y", "z", "position", "gap_ahead_ms", "ahead_m",
-        "ers_j", "ers_mode", "deployed_lap_j", "harvested_lap_j", "ice_kw", "mguk_kw", "overtake", "aero_mode",
+        "ers_j", "ers_mode", "deployed_lap_j", "harvested_lap_j", "ice_kw", "mguk_kw", "overtake", "overtake_available", "aero_mode",
         .. PerWheel("slip", "_pct"), .. PerWheel("slip_angle", "_deg"),
         .. PerWheel("tyre_surface", "_c"), .. PerWheel("tyre_inner", "_c"), .. PerWheel("tyre_pressure", "_psi"),
         .. PerWheel("brake_temp", "_c"), .. PerWheel("suspension", "_mm"), .. PerWheel("load", "_n"), .. PerWheel("surface", ""),
@@ -64,7 +64,7 @@ public static class FramesCsv
                 Num(line, f.Pos); Num(line, f.GapMs); Num(line, f.AheadM, 1);
                 Num(line, f.Ers, 0); Text(line, f.ErsMode < ErsModes.Length ? ErsModes[f.ErsMode] : f.ErsMode.ToString(CultureInfo.InvariantCulture));
                 Num(line, f.DeployedLapJ, 0); Num(line, f.HarvestedLapJ, 0); Num(line, f.IceKw, 1); Num(line, f.MgukKw, 1);
-                Text(line, f.Overtake ? "true" : "false"); Num(line, f.Aero);
+                Text(line, f.Overtake ? "true" : "false"); Text(line, f.OvertakeAvailable ? "true" : "false"); Num(line, f.Aero);
                 Wheel(line, f.Slip, 2, motion); Wheel(line, f.SlipAngle, 2, motion);
                 Wheel(line, f.TyreSurface, 0); Wheel(line, f.TyreInner, 0); Wheel(line, f.TyrePressure, 2);
                 Wheel(line, f.BrakeTemp, 0); Wheel(line, f.Suspension, 2, motion); Wheel(line, f.Load, 0, motion);

@@ -38,7 +38,7 @@ export function TimingTower({ cars, sessionType }: { cars: CarRow[]; sessionType
                 <b>{code(c.name)}</b>
                 <span className="num">{c.raceNumber || ''}</span>
                 {c.pitStatus > 0 && <span className="tag pit">PIT</span>}
-                {c.overtakeActive && <span className="tag ot" title="Overtake mode active">OT</span>}
+                {c.overtakeActive && <span className="tag ot" title="Overtake mode for this lap (earned at the detection point)">OT</span>}
               </span>
               {race ? (
                 <span className="t num">{c.position === 1 ? (mode === 'interval' ? 'Interval' : 'Leader') : gap(gapMs)}</span>

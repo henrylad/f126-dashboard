@@ -26,7 +26,7 @@ function fixture() {
     { index: 2, fromM: 218.8, toM: 437.6, timeMs: 3100, deployedJ: 10_000, harvestedJ: 150_000, boostPct: 0, overtakePct: 0, coastM: 42.5, coastHarvestJ: 30_000 },
   ];
   const coasts = [{ fromM: 1210, toM: 1262.5, ms: 640, entryKmh: 302, exitKmh: 291, harvestedJ: 48_000, intoBraking: true }];
-  const ersActions = [{ d: 4210.5, t: 61_250, what: 'overtake on', ersJ: 2_150_000 }];
+  const ersActions = [{ d: 4210.5, t: 61_250, what: 'overtake earned', ersJ: 2_150_000 }];
   const changes = [{ d: 1250, t: 18_000, what: 'brake bias', from: '56', to: '54' }];
   const mine = { ...lap(4, 82_700, [3000, 3100], 'timed', samples), setup, wheels, energy, coasts, ersActions, changes, stats: { ...lap(4, 0, []).stats, speedTrapKmh: 331.5, posStart: 3, posEnd: 2, aheadMinS: 0.42, trafficPct: 37.5, safetyCar: 2, warnings: 1, trackLimitWarnings: 1, flashback: false,
     yellowFlag: true, blueFlag: false, wearAddedPct: w4(2.1, 2.2, 1.6, 1.7), wearEndPct: w4(12, 12.5, 9, 9.4), tyreDamageEnd: w4(3, 3, 1, 1), blistersEnd: w4(0, 4, 0, 0) } };
@@ -193,7 +193,7 @@ describe('sessionExport', () => {
 
   it('lists where you switched Boost and overtake mode', () => {
     expect(rows(files['ers_actions.csv'])).toEqual([
-      { driver: 'VERSTAPPEN', lap: 'L4', lap_number: '4', kind: 'timed', lap_time_ms: '82700', distance_m: '4210.5', time_ms: '61250', action: 'overtake on', battery_mj: '2.15' },
+      { driver: 'VERSTAPPEN', lap: 'L4', lap_number: '4', kind: 'timed', lap_time_ms: '82700', distance_m: '4210.5', time_ms: '61250', action: 'overtake earned', battery_mj: '2.15' },
     ]);
   });
 

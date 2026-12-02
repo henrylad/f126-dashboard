@@ -259,6 +259,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
             IceKw = st.EnginePowerIce / 1000,
             MgukKw = st.EnginePowerMguk / 1000,
             Overtake = t2.OvertakeActive,
+            OvertakeAvailable = t2.OvertakeAvailable,
             Aero = t2.ActiveAeroMode,
             BrakeBias = st.FrontBrakeBias,
             FuelMix = st.FuelMix,

@@ -594,12 +594,17 @@ samples.csv      Every sample of every lap above, about one every 4 m.
                  and time to the car physically ahead on track (any car, also in
                  practice and qualifying; within ~1.5 s = slipstream or dirty air).
                  x, y, z = world position in metres (y is up) for comparing lines.
-                 overtake = 2026 overtake mode active; aero_mode 0 corner, 1 straight.
+                 overtake = 2026 overtake mode for this lap (the game's "overtake
+                 active"): it only changes at the detection point, earned there within
+                 1 s of the car ahead and kept for the lap, so it is not the moment the
+                 extra energy is used; always on in qualifying and practice.
+                 aero_mode 0 corner, 1 straight.
 speed_traps.csv  Each driver's fastest speed-trap pass this session and its lap.
 energy_segments.csv
                  Your laps and other drivers' fastest, split into the 25 mini sectors: time, energy deployed and
                  harvested (kJ, from the game's counters, so both can happen in one
-                 stretch), the share in Boost and in overtake mode, and the lift-and-
+                 stretch), the share in Boost and with overtake mode earned for the lap
+                 (see samples.csv), and the lift-and-
                  coast distance (neither pedal above 5 % at > 80 km/h) with what it
                  harvested. Shows where energy is won and spent on the lap.
 lift_and_coast.csv
@@ -608,8 +613,8 @@ lift_and_coast.csv
                  whether it ended on the brake (lift before a braking point) or back on
                  the throttle. Compare the same corner across laps to see whether
                  lifting gains energy or only costs time.
-ers_actions.csv  Every switch of Boost, overtake mode and deploy mode (your laps and
-                 other drivers' fastest), to
+ers_actions.csv  Every switch of Boost and deploy mode, and overtake mode earned / lost
+                 at the detection point (your laps and other drivers' fastest), to
                  the frame: where on the lap, when, and the battery charge (MJ).
 field_laps.csv   Every lap of every car this session as the game timed it (not just
                  their best): lap time, sectors, which were valid, whether it is the

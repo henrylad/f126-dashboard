@@ -145,7 +145,7 @@ public class LapDetailTests
         var actions = LapDetail.ErsActions(frames);
 
         Assert.Equal(
-            [(200, "boost on"), (250, "overtake on"), (300, "overtake off"), (500, "boost off"), (500, "mode medium")],
+            [(200, "boost on"), (250, "overtake earned"), (300, "overtake lost"), (500, "boost off"), (500, "mode medium")],
             actions.Select(a => (a.D, a.What)));
         Assert.Equal(2_800_000, actions[0].ErsJ);
         Assert.Equal(4000, actions[0].T);
