@@ -41,7 +41,8 @@ There are four kinds of export:
    g_lat, g_lon, ers_j, ers_mode, slip_front_pct, slip_rear_pct,
    position, gap_ahead_ms, ahead_m, ahead_s, x, y, z, overtake, aero_mode
    - "lap" is the lap's label, e.g. "L7", "26 Nov L3" (earlier session) or
-     "ALO L5" (another driver).
+     "ALO L5" (another driver). In qualifying the game can repeat a lap number
+     through the garage; the later laps are then "L2b", "L2c".
    - kind: timed = valid timed lap; invalid/out/in/pit/partial aren't comparable.
    - distance_m = position on the lap from the line, time_ms = lap time there.
    - ers_j = battery charge in joules (full = 4,000,000 J = 4 MJ).
@@ -54,7 +55,10 @@ There are four kinds of export:
      car physically ahead on track, in any session. Within ~1.5 s I'm in its
      slipstream or dirty air.
    - x, y, z = world position in metres (y up): my actual line.
-   - overtake = 2026 overtake mode active; aero_mode 0 corner, 1 straight.
+   - overtake = 2026 overtake mode for this lap: earned at the detection point
+     within 1 s of the car ahead and kept for the whole lap, so it is not where
+     the extra energy is used; always on in qualifying. aero_mode 0 corner,
+     1 straight.
    - Columns that are empty come from laps recorded before they existed.
 
 2. Lap table (from "Lap analysis", one row per lap): group (yours /
@@ -86,10 +90,15 @@ There are four kinds of export:
      surface (rumble strip = kerb, grass/gravel = off track), plus ride height
      front/rear, ERS counters (deployed_lap_j, harvested_lap_j) and ICE/MGU-K kW.
    - energy_segments.csv: per lap and mini sector, kJ deployed and harvested,
-     Boost and overtake share, lift-and-coast distance and what it harvested.
+     Boost share, share with overtake mode earned for the lap, lift-and-coast
+     distance and what it harvested.
    - lift_and_coast.csv: every stretch off the throttle and not yet braking,
      with entry/exit speed, harvested kJ and whether it ended on the brake.
-   - ers_actions.csv: where Boost and overtake mode were switched on and off.
+   - ers_actions.csv: where Boost was switched on and off, and where overtake
+     mode was earned or lost (at the detection point).
+   - Other drivers' tyre temperatures and pressures are empty for AI cars (the
+     game only sends fixed stand-in values for them).
+   - README.txt ends with "Export notes" when files are missing, and says why.
    - field_laps.csv / tyre_stints.csv: every lap of every car with sectors,
      validity and tyres; each car's stints. classification.csv: the result.
    - events.csv: safety car / VSC, penalties and track-limit warnings,
@@ -240,7 +249,9 @@ Es gibt vier Arten von Exporten:
    g_lat, g_lon, ers_j, ers_mode, slip_front_pct, slip_rear_pct,
    position, gap_ahead_ms, ahead_m, ahead_s, x, y, z, overtake, aero_mode
    - "lap" ist die Bezeichnung der Runde, z. B. "L7", "26 Nov L3" (frühere
-     Session) oder "ALO L5" (anderer Fahrer).
+     Session) oder "ALO L5" (anderer Fahrer). Im Qualifying kann das Spiel eine
+     Rundennummer über die Garage hinweg wiederholen; die späteren Runden heißen
+     dann "L2b", "L2c".
    - kind: timed = gültige gezeitete Runde; invalid/out/in/pit/partial sind nicht
      vergleichbar.
    - distance_m = Position auf der Runde ab Start/Ziel, time_ms = Rundenzeit an
@@ -255,7 +266,10 @@ Es gibt vier Arten von Exporten:
      auf der Strecke direkt vor mir fährt, in jeder Session. Unter ~1,5 s bin
      ich in seinem Windschatten bzw. in verwirbelter Luft.
    - x, y, z = Weltposition in Metern (y nach oben): meine tatsächliche Linie.
-   - overtake = 2026-Overtake-Modus aktiv; aero_mode 0 Kurve, 1 Gerade.
+   - overtake = 2026-Overtake-Modus für diese Runde: am Erkennungspunkt
+     innerhalb 1 s zum Vordermann verdient und für die ganze Runde behalten, also
+     nicht die Stelle, an der die Extra-Energie genutzt wird; im Qualifying immer
+     an. aero_mode 0 Kurve, 1 Gerade.
    - Leere Spalten stammen von Runden, die vor diesen Kanälen aufgezeichnet wurden.
 
 2. Rundentabelle (aus "Lap analysis", eine Zeile pro Runde): group (yours /
@@ -289,11 +303,16 @@ Es gibt vier Arten von Exporten:
      Strecke), dazu Bodenfreiheit vorne/hinten, ERS-Zähler (deployed_lap_j,
      harvested_lap_j) und ICE-/MGU-K-Leistung in kW.
    - energy_segments.csv: pro Runde und Minisektor kJ Deploy und Harvest,
-     Anteil Boost und Overtake, Lift-&-Coast-Strecke und was sie geladen hat.
+     Anteil Boost, Anteil mit für die Runde verdientem Overtake-Modus,
+     Lift-&-Coast-Strecke und was sie geladen hat.
    - lift_and_coast.csv: jeder Abschnitt vom Gas, aber noch nicht auf der
      Bremse, mit Ein- und Ausgangsgeschwindigkeit, geladenen kJ und ob er auf
      der Bremse endete.
-   - ers_actions.csv: wo Boost und Overtake an- und ausgeschaltet wurden.
+   - ers_actions.csv: wo Boost an- und ausgeschaltet und wo der Overtake-Modus
+     verdient oder verloren wurde (am Erkennungspunkt).
+   - Reifentemperaturen und -drücke anderer Fahrer sind bei KI-Autos leer (das
+     Spiel schickt für sie nur feste Platzhalterwerte).
+   - README.txt endet mit "Export notes", wenn Dateien fehlen, und sagt warum.
    - field_laps.csv / tyre_stints.csv: jede Runde jedes Autos mit Sektoren,
      Gültigkeit und Reifen; die Stints jedes Autos. classification.csv: das
      Endergebnis.
