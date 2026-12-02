@@ -37,8 +37,11 @@ export function lapExtra(l: Lap): Cell[] {
 /** Traffic, world position and 2026 modes of a lap sample; empty on laps recorded before them. */
 export const SAMPLE_EXTRA_HEADER = ['position', 'gap_ahead_ms', 'ahead_m', 'ahead_s', 'x', 'y', 'z', 'overtake', 'aero_mode'];
 
-/** Seconds to cover the gap to the car ahead at this sample's speed (as the server measures traffic). */
-export const aheadSeconds = (s: Sample) => (s.aheadM === null || s.aheadM === undefined ? null : s.aheadM / Math.max(s.speed / 3.6, 10));
+/**
+ * Seconds to cover the gap to the car ahead at this sample's speed, exactly as the server
+ * measures traffic (LapSummary.AheadSeconds): none below 50 km/h, where it means nothing.
+ */
+export const aheadSeconds = (s: Sample) => (s.aheadM === null || s.aheadM === undefined || s.speed < 50 ? null : s.aheadM / (s.speed / 3.6));
 
 export function sampleExtra(s: Sample): Cell[] {
   const positioned = !!s.pos;

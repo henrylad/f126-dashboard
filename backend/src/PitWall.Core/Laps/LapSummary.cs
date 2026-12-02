@@ -45,8 +45,11 @@ public static class LapSummary
     /// <summary>Within this time gap to a car ahead a lap counts as in traffic (slipstream or dirty air).</summary>
     public const double TrafficGapS = 1.5;
 
-    /// <summary>Time to cover the gap to the car ahead at the current speed, s.</summary>
-    public static double? AheadSeconds(Sample s) => s.AheadM is { } m ? m / Math.Max(s.Speed / 3.6, 10) : null;
+    /// <summary>Below this speed (km/h) a gap in seconds means nothing: on the grid, in a queue behind the safety car.</summary>
+    public const double AheadMinKmh = 50;
+
+    /// <summary>Time to cover the gap to the car ahead at the current speed, s; null when slower than <see cref="AheadMinKmh"/>.</summary>
+    public static double? AheadSeconds(Sample s) => s.AheadM is { } m && s.Speed >= AheadMinKmh ? m / (s.Speed / 3.6) : null;
 
     /// <summary>Linear interpolation of a channel at lap distance <paramref name="d"/>; null outside the samples.</summary>
     public static double? Interpolate(IReadOnlyList<Sample> samples, double d, Func<Sample, double> channel)

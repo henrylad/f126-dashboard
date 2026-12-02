@@ -640,9 +640,13 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
         return rows;
     }
 
+    /// <summary>Further than this, the "car ahead" is no traffic: for the leader it would be the back of the field.</summary>
+    public const double MaxAheadM = 1000;
+
     /// <summary>
     /// Each car's distance to the nearest car ahead on track, metres, by car index; NaN
-    /// in the pits, off track, or when no other car is on track.
+    /// in the pits, off track, when no other car is on track, or when the nearest is more
+    /// than <see cref="MaxAheadM"/> ahead.
     /// </summary>
     private static void AheadOnTrack(in LapDataPacket laps, double trackLength, Span<double> ahead)
     {
@@ -662,7 +666,7 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
                 var gap = (d % trackLength + trackLength) % trackLength;
                 if (!(gap >= best)) best = gap;
             }
-            ahead[i] = best;
+            ahead[i] = best <= MaxAheadM ? best : double.NaN;
         }
     }
 

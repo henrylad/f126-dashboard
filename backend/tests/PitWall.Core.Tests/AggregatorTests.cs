@@ -56,19 +56,38 @@ public class AggregatorTests
     [Fact]
     public void Measures_the_distance_to_the_car_ahead_on_track_across_the_line()
     {
-        var cars = WithCars((4950, 0), (120, 0), (2000, 0)).Snapshot().Cars;
+        var cars = WithCars((4950, 0), (120, 0), (900, 0)).Snapshot().Cars;
 
         Assert.Equal(170, cars[0].AheadM);   // crosses the line to the car at 120 m
-        Assert.Equal(1880, cars[1].AheadM);
-        Assert.Equal(2950, cars[2].AheadM);
+        Assert.Equal(780, cars[1].AheadM);
+        // The leader's nearest car "ahead" is the back of the field, 4050 m on: that's no traffic.
+        Assert.Null(cars[2].AheadM);
+    }
+
+    [Fact]
+    public void A_gap_the_game_wraps_below_zero_after_a_pass_reads_as_side_by_side()
+    {
+        var state = new TelemetryAggregator(TelemetrySource.Udp, TimeProvider.System);
+        state.Ingest(PacketCodec.Encode(new SessionPacket { Header = Header(PacketId.Session), TrackLength = 5000 }));
+        var laps = new LapDataPacket { Header = Header(PacketId.LapData) };
+        laps.Cars[0] = new LapData { CarPosition = 1, ResultStatus = 2, DriverStatus = 4, LapDistance = 1000, CurrentLapNum = 3 };
+        // 65520 = −16 ms: the cars just swapped places.
+        laps.Cars[1] = new LapData { CarPosition = 2, ResultStatus = 2, DriverStatus = 4, LapDistance = 999, CurrentLapNum = 3, DeltaToCarInFrontMsPart = 65_520 };
+        laps.Cars[2] = new LapData { CarPosition = 3, ResultStatus = 2, DriverStatus = 4, LapDistance = 500, CurrentLapNum = 3,
+            DeltaToCarInFrontMsPart = 4_250, DeltaToCarInFrontMinutesPart = 1 };
+        state.Ingest(PacketCodec.Encode(laps));
+
+        var cars = state.Snapshot().Cars;
+        Assert.Equal(0, cars[1].IntervalMs);
+        Assert.Equal(64_250, cars[2].IntervalMs);
     }
 
     [Fact]
     public void Ignores_cars_in_the_pits()
     {
-        var cars = WithCars((1000, 0), (1050, 1), (3000, 0)).Snapshot().Cars;
+        var cars = WithCars((1000, 0), (1050, 1), (1800, 0)).Snapshot().Cars;
 
-        Assert.Equal(2000, cars[0].AheadM);
+        Assert.Equal(800, cars[0].AheadM);
         Assert.Null(cars[1].AheadM);
     }
 

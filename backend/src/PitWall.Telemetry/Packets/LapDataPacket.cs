@@ -55,6 +55,13 @@ public struct LapData
 
     public readonly int Sector1TimeMs => Sector1TimeMinutesPart * 60_000 + Sector1TimeMsPart;
     public readonly int Sector2TimeMs => Sector2TimeMinutesPart * 60_000 + Sector2TimeMsPart;
-    public readonly int DeltaToCarInFrontMs => DeltaToCarInFrontMinutesPart * 60_000 + DeltaToCarInFrontMsPart;
-    public readonly int DeltaToRaceLeaderMs => DeltaToRaceLeaderMinutesPart * 60_000 + DeltaToRaceLeaderMsPart;
+    public readonly int DeltaToCarInFrontMs => Delta(DeltaToCarInFrontMinutesPart, DeltaToCarInFrontMsPart);
+    public readonly int DeltaToRaceLeaderMs => Delta(DeltaToRaceLeaderMinutesPart, DeltaToRaceLeaderMsPart);
+
+    /// <summary>
+    /// A gap in ms. Right after two cars swap places the game writes a small negative gap
+    /// into the unsigned ms part (65520 is −16 ms) with the minutes at 0; the cars are side
+    /// by side then, so it reads as 0.
+    /// </summary>
+    private static int Delta(byte minutes, ushort ms) => minutes == 0 && ms >= 60_000 ? 0 : minutes * 60_000 + ms;
 }
