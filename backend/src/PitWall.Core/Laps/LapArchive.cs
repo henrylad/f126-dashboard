@@ -293,10 +293,18 @@ internal sealed class LapArchive(MiniSectorTimer minis)
         };
         if (r.Detail.Count > 1)
         {
+            var energy = LapDetail.Energy(r.Detail, session.TrackLength);
             lap = lap with
             {
+                // The game's own counters, as in the energy per mini sector, so the two add up. The
+                // battery level alone misses energy deployed and harvested in the same stretch.
+                Stats = energy is null ? lap.Stats : lap.Stats with
+                {
+                    DeployedJ = energy.Sum(e => e.DeployedJ),
+                    HarvestedJ = energy.Sum(e => e.HarvestedJ),
+                },
                 Wheels = LapDetail.Wheels(r.Detail),
-                Energy = LapDetail.Energy(r.Detail, session.TrackLength),
+                Energy = energy,
                 Coasts = LapDetail.Coasts(r.Detail),
                 ErsActions = LapDetail.ErsActions(r.Detail),
                 Changes = LapDetail.Changes(r.Detail),

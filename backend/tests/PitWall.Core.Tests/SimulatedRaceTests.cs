@@ -217,6 +217,19 @@ public class SimulatedRaceTests
     }
 
     [Fact]
+    public void A_laps_energy_totals_add_up_to_its_mini_sectors()
+    {
+        var (_, laps) = Run(seconds: 200);
+
+        foreach (var lap in laps.Laps.Concat(laps.DriverBests()).Where(l => l.Energy is not null))
+        {
+            Assert.Equal(lap.Energy!.Sum(e => e.DeployedJ), lap.Stats.DeployedJ, 3);
+            Assert.Equal(lap.Energy!.Sum(e => e.HarvestedJ), lap.Stats.HarvestedJ, 3);
+        }
+        Assert.Contains(laps.Laps, l => l.Energy is not null && l.Stats.DeployedJ > 0);
+    }
+
+    [Fact]
     public void Player_laps_summarise_every_wheel()
     {
         var (_, laps) = Run(seconds: 200);
