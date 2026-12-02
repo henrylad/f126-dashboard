@@ -46,4 +46,10 @@ internal static partial class Log
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Keeping the latest game sessions in {Dir} (up to {MaxMb} MB; --no-auto-record turns it off)")]
     public static partial void AutoRecording(this ILogger logger, string dir, int maxMb);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Session {From} -> {To} (packet {PacketId}, session time {SessionTime:F1} s)")]
+    public static partial void SessionChanged(this ILogger logger, ulong from, ulong to, PitWall.Telemetry.PacketId packetId, float sessionTime);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Export asked for session {Session}, which the server no longer has")]
+    public static partial void ExportSessionUnknown(this ILogger logger, string session);
 }

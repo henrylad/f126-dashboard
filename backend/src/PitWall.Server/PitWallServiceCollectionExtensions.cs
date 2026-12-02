@@ -61,10 +61,12 @@ public static class PitWallServiceCollectionExtensions
         var group = endpoints.MapGroup(prefix);
         // Every car's laps and stints, the final classification and every event, as JSON;
         // ?session=<uid> picks a session that has just ended.
-        group.MapGet("/field", (TelemetryHub hub, string? session) =>
-            hub.Field(session) is { } field
-                ? Results.Json(field, ServerMessageJsonContext.Default.SessionField)
-                : Results.NotFound());
+        group.MapGet("/field", (TelemetryHub hub, ILogger<TelemetryHub> logger, string? session) =>
+        {
+            if (hub.Field(session) is { } field) return Results.Json(field, ServerMessageJsonContext.Default.SessionField);
+            logger.ExportSessionUnknown(session ?? "(current)");
+            return Results.NotFound();
+        });
         // The session before this one: its laps and last snapshot, so the dashboard can export it.
         group.MapGet("/previous", (TelemetryHub hub) =>
             hub.PreviousSession() is { } previous

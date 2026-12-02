@@ -57,6 +57,9 @@ public sealed class TelemetryAggregator(TelemetrySource source, TimeProvider tim
 
     public TelemetrySource Source => source;
 
+    /// <summary>The session id of the packets being folded in; 0 before the first.</summary>
+    public ulong SessionUid => _sessionUid;
+
     /// <summary>Every event of the current session, oldest first.</summary>
     public IReadOnlyList<LoggedEvent> EventLog => _log.Events;
 

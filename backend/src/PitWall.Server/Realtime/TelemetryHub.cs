@@ -4,6 +4,7 @@ using PitWall.Core.Live;
 using PitWall.Server.Configuration;
 using PitWall.Server.Export;
 using PitWall.Server.Storage;
+using PitWall.Telemetry;
 
 namespace PitWall.Server.Realtime;
 
@@ -49,9 +50,12 @@ public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider 
         lock (_gate)
         {
             GameFrame? frame;
+            var session = _aggregator.SessionUid;
             try
             {
                 frame = _aggregator.Ingest(packet);
+                if (_aggregator.SessionUid != session && PacketCodec.Peek(packet, out var header) == DecodeStatus.Ok)
+                    logger.SessionChanged(session, _aggregator.SessionUid, header.PacketId, header.SessionTime);
             }
 #pragma warning disable CA1031 // Logged; the next packet goes on as normal.
             catch (Exception e)
