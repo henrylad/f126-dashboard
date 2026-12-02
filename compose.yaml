@@ -5,7 +5,7 @@
 # Record:     docker compose run --rm --service-ports pitwall --record recordings/race.f1rec
 services:
   pitwall:
-    image: ghcr.io/henrylad/f126-dashboard:latest
+    image: ghcr.io/henrylad/pitwall-dashboard:latest
     build: .                                  # only used with --build
     container_name: f1-pitwall
     restart: unless-stopped

@@ -7,12 +7,12 @@ You need [Git](https://git-scm.com/) and [Docker](https://www.docker.com/product
 a Linux or macOS terminal.
 
 ```bash
-git clone https://github.com/henrylad/f126-dashboard.git
-cd f126-dashboard
+git clone https://github.com/henrylad/pitwall-dashboard.git
+cd pitwall-dashboard
 docker compose up -d
 ```
 
-This pulls the published image (`ghcr.io/henrylad/f126-dashboard`). To build it from your
+This pulls the published image (`ghcr.io/henrylad/pitwall-dashboard`). To build it from your
 own checkout instead, use `docker compose up -d --build`.
 
 1. Open **<http://localhost:5173>** (from another device: `http://<this PC's IP>:5173`).
@@ -123,7 +123,7 @@ docker compose run --rm --service-ports pitwall --record recordings/race.f1rec
 ```
 
 Each version tag (`v1.2.0`) publishes the image to the GitHub Container Registry as
-`ghcr.io/henrylad/f126-dashboard`, tagged `1.2.0`, `1.2` and `latest`
+`ghcr.io/henrylad/pitwall-dashboard`, tagged `1.2.0`, `1.2` and `latest`
 (.github/workflows/docker-publish.yml). Compose uses `latest`; pin a version by changing
 `image:` in compose.yaml. `docker compose up -d --build` builds from the checkout instead.
 
