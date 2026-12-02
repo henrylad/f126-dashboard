@@ -301,14 +301,28 @@ describe('fetchSessionExport', () => {
     expect(files['corners.csv']).toBe('lap\nL4\n');
   });
 
-  it('still exports when the server cannot help, or is on another session', async () => {
-    const { snap, store, field } = fixture();
+  it('still exports when the server cannot help, and says what is missing', async () => {
+    const { snap, store } = fixture();
     const down = (() => Promise.reject(new Error('offline'))) as typeof fetch;
-    expect(Object.keys(unzip((await fetchSessionExport(snap, store, down)).data))).toContain('laps.csv');
+    const files = unzip((await fetchSessionExport(snap, store, down)).data);
+    expect(Object.keys(files)).toContain('laps.csv');
+    expect(files['README.txt']).toContain('Export notes');
+    expect(files['README.txt']).toContain('frames.csv: the server could not be reached for it.');
+    expect(files['README.txt']).toContain('no data on the whole field for session s1');
+  });
+
+  it('keeps the frames the server sent even when its field data is missing or for another session', async () => {
+    const { snap, store, field } = fixture();
+    // The frames are asked for by session, so what comes back is this session's.
+    const noField = ((url: string) => (url.includes('/field?') ? reply(null, false) : reply('lap\nL4\n'))) as typeof fetch;
+    const files = unzip((await fetchSessionExport(snap, store, noField)).data);
+    expect(files['frames.csv']).toBe('lap\nL4\n');
+    expect(Object.keys(files)).not.toContain('field_laps.csv');
     const other = ((url: string) => reply(url.includes('/field?') ? { ...field, sessionUid: 'other' } : 'lap\nL4\n')) as typeof fetch;
-    const files = Object.keys(unzip((await fetchSessionExport(snap, store, other)).data));
-    expect(files).not.toContain('field_laps.csv');
-    expect(files).not.toContain('frames.csv');
+    const again = unzip((await fetchSessionExport(snap, store, other)).data);
+    expect(Object.keys(again)).not.toContain('field_laps.csv');
+    expect(again['frames.csv']).toBe('lap\nL4\n');
+    expect(again['README.txt']).toContain('for another session (other)');
   });
 });
 

@@ -196,8 +196,8 @@ interface Owned { lap: Lap; group: 'yours' | 'driver best'; driver: string; team
 
 /**
  * Fetches what only the server holds (the whole field's data and your full-rate
- * frames) and builds the ZIP. Either part is left out when the server cannot give
- * it, so the export still works against an older server.
+ * frames) and builds the ZIP. Each part the server cannot give is left out on its own,
+ * and the README's export notes say which and why.
  */
 /** CSV files the server builds itself, because they need data only it holds (full-rate frames). */
 export const SERVER_CSV = ['frames.csv', 'field_frames.csv', 'corners.csv', 'corner_summary.csv'] as const;
@@ -209,10 +209,14 @@ export async function fetchSessionExport(snap: Snapshot, store: LapView, get: ty
     get(`/api/session/field${q}`).then((r) => (r.ok ? (r.json() as Promise<SessionField>) : null)).catch(() => null),
     ...SERVER_CSV.map((name) => get(`/api/session/${name}${q}`).then((r) => (r.ok ? r.text() : null)).catch(() => null)),
   ]);
+  // Asked for by session, so they are this session's or empty: each is kept on its own.
   const frames = Object.fromEntries(SERVER_CSV.map((name, i) => [name, csv[i]]));
   // A session change between the dashboard's laps and this request would mix two sessions.
   const sameSession = field && field.sessionUid === store.sessionUid;
-  const { name, files } = sessionFiles(snap, store, now, sameSession ? field : null, sameSession ? frames : null);
+  const notes = !field ? [`The server had no data on the whole field for session ${store.sessionUid}: it was unreachable, was restarted, or has moved on several sessions since.`]
+    : !sameSession ? [`The server's data on the whole field was for another session (${field.sessionUid}), so it was left out.`]
+    : [];
+  const { name, files } = sessionFiles(snap, store, now, sameSession ? field : null, frames, notes);
   return { name, data: await zipDeflated(files, now) };
 }
 
@@ -234,13 +238,14 @@ export async function fetchPreviousSessionExport(get: typeof fetch = fetch, now 
 export function sessionExport(
   snap: Snapshot, store: LapView, now = new Date(), field?: SessionField | null, serverCsv?: Record<string, string | null> | null,
 ): { name: string; data: Uint8Array<ArrayBuffer> } {
-  const { name, files } = sessionFiles(snap, store, now, field, serverCsv);
+  const { name, files } = sessionFiles(snap, store, now, field, serverCsv, []);
   return { name, data: zip(files, now) };
 }
 
 /** The export's files and the ZIP's name. */
 function sessionFiles(
-  snap: Snapshot, store: LapView, now: Date, field?: SessionField | null, serverCsv?: Record<string, string | null> | null,
+  snap: Snapshot, store: LapView, now: Date, field: SessionField | null | undefined, serverCsv: Record<string, string | null> | null | undefined,
+  notes: string[],
 ): { name: string; files: { name: string; text: string }[] } {
   const s = snap.session;
   const p = snap.player;
@@ -460,9 +465,51 @@ function sessionFiles(
     });
   }
 
+  files[0].text = README + exportNotes(new Set(files.map((f) => f.name)), field, serverCsv, store, notes);
+
   const track = s ? trackName(s.trackId).toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'session';
   const stamp = now.toISOString().slice(0, 16).replace('T', '_').replace(':', '-');
   return { name: `pitwall-${track}-${stamp}.zip`, files };
+}
+
+/** Why files the README describes are missing from this export, so nobody has to guess. */
+function exportNotes(
+  has: Set<string>, field: SessionField | null | undefined, serverCsv: Record<string, string | null> | null | undefined,
+  store: LapView, given: string[],
+): string {
+  const notes = [...given];
+  const missing = (names: string[], why: string) => {
+    const gone = names.filter((n) => !has.has(n));
+    if (gone.length) notes.push(`${gone.join(', ')}: ${why}`);
+  };
+  if (!field) {
+    notes.push('field_laps.csv, stint_pace.csv, tyre_stints.csv, pit_stops.csv, damage.csv, conditions.csv, field_tyre_sets.csv, '
+      + 'classification.csv, events.csv and the setting_* rows of session.csv are missing: they come from the server\'s data on the whole field.');
+  } else {
+    missing(['field_laps.csv', 'stint_pace.csv', 'tyre_stints.csv'], 'the game sent no lap history for any car.');
+    missing(['pit_stops.csv'], 'nobody pitted.');
+    missing(['damage.csv'], 'no car was damaged.');
+    missing(['conditions.csv'], 'the game sent no session data.');
+    missing(['field_tyre_sets.csv'], 'the game sent no car\'s tyre sets.');
+    missing(['classification.csv'], 'the session has no final result (it hadn\'t ended).');
+    missing(['events.csv'], 'race control reported nothing.');
+  }
+  if (!serverCsv) {
+    missing([...SERVER_CSV], 'the server builds these, and wasn\'t asked.');
+  } else {
+    for (const name of SERVER_CSV) {
+      if (has.has(name)) continue;
+      const text = serverCsv[name];
+      notes.push(`${name}: ${typeof text !== 'string' ? 'the server could not be reached for it.'
+        : name === 'frames.csv' ? 'none of your laps has its full-rate frames on the server (laps from before the server last started have none).'
+        : name === 'field_frames.csv' ? 'no other driver\'s fastest lap has its full-rate frames on the server.'
+        : 'no timed lap to find the corners on.'}`);
+    }
+  }
+  missing(['energy_segments.csv', 'lift_and_coast.csv', 'ers_actions.csv', 'lap_changes.csv'],
+    store.laps.length ? 'no lap was recorded at the game\'s full rate (or nothing of the kind happened).' : 'no laps yet.');
+  missing(['tyre_sets.csv'], 'the game hasn\'t sent your tyre sets.');
+  return notes.length ? `\nExport notes\n------------\n\n${notes.map((n) => `- ${n}`).join('\n')}\n` : '';
 }
 
 const README = `Pit Wall session export
