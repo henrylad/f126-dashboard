@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { driverLabels } from './driverLabels.ts';
+import { driverLabels, yourLapLabels } from './driverLabels.ts';
 import { code } from './format.ts';
 
 // The same cases as backend/tests/PitWall.Server.Tests/DriverLabelsTests.cs: both sides must label laps alike.
@@ -42,5 +42,11 @@ describe('driverLabels', () => {
     expect(code('ßanne')).toBe('SSAN');
     expect(code('42')).toBe('');
     expect(driverLabels(new Map(), 0).nameOf(8)).toBe('Car 9');
+  });
+
+  it('gives your laps with a repeated number a letter', () => {
+    // Qualifying: the game kept lap 2 through the garage, twice.
+    const labels = yourLapLabels([{ id: 1, lap: 1 }, { id: 2, lap: 2 }, { id: 3, lap: 2 }, { id: 4, lap: 2 }, { id: 5, lap: 3 }]);
+    expect([...labels.values()]).toEqual(['L1', 'L2', 'L2b', 'L2c', 'L3']);
   });
 });

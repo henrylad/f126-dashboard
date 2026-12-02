@@ -153,6 +153,12 @@ public sealed class TelemetryHub(IOptions<PitWallOptions> options, TimeProvider 
         lock (_gate) return _laps.FramesOf(sessionUid ?? _laps.SessionUid);
     }
 
+    /// <summary>Labels of your laps by lap id, as the export writes them ("L2", "L2b").</summary>
+    public IReadOnlyDictionary<int, string> YourLapLabels(string? sessionUid = null)
+    {
+        lock (_gate) return DriverLabels.YourLapLabels(_laps.LapsOf(sessionUid ?? _laps.SessionUid).Mine.Select(l => l.Lap));
+    }
+
     /// <summary>
     /// Other drivers' fastest laps with their full-rate frames, of the lap history's
     /// session or the previous one, and the names and lap labels of that session's cars.

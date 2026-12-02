@@ -39,3 +39,20 @@ export function driverLabels(known: Map<number, string>, playerIdx: number, cars
     lapLabel: (idx, lap) => (idx === playerIdx ? `L${lap}` : `${labels.get(idx) ?? code(nameOf(idx))} L${lap}`),
   };
 }
+
+/**
+ * Labels of your laps by id: "L7", and when the game numbers a lap the same as an earlier
+ * one (in qualifying it can keep the lap number through the garage), "L7b", "L7c" and on,
+ * so no two laps share a label. Labelled in the order given (oldest first), the same as
+ * YourLapLabels on the server.
+ */
+export function yourLapLabels(laps: readonly { id: number; lap: number }[]): Map<number, string> {
+  const seen = new Map<number, number>();
+  const labels = new Map<number, string>();
+  for (const l of laps) {
+    const n = seen.get(l.lap) ?? 0;
+    seen.set(l.lap, n + 1);
+    labels.set(l.id, `L${l.lap}${n === 0 ? '' : String.fromCharCode(97 + Math.min(n, 25))}`);
+  }
+  return labels;
+}

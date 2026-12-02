@@ -48,12 +48,13 @@ public static class CornersCsv
             .Concat(input.Field.Select(l => Measure(false, l))).ToList();
         var refMetrics = measured.First(m => m.Lap.Id == reference.Lap.Id).Metrics;
 
+        var yours = DriverLabels.YourLapLabels(input.Mine.Select(l => l.Lap));
         var rows = new List<string> { string.Join(',', Header) };
         foreach (var m in measured)
         {
             // Named and labelled like every other file of the export, so they join on driver and lap.
             var driver = input.Drivers.NameOf(m.Lap.CarIdx);
-            var label = m.Mine ? $"L{m.Lap.Number}" : input.Drivers.LapLabel(m.Lap.CarIdx, m.Lap.Number);
+            var label = m.Mine ? yours[m.Lap.Id] : input.Drivers.LapLabel(m.Lap.CarIdx, m.Lap.Number);
             for (var k = 0; k < corners.Count; k++)
             {
                 if (m.Metrics[k] is not { } x) continue;
@@ -66,14 +67,15 @@ public static class CornersCsv
         }
 
         // Consistency and the theoretical best come from your timed laps only.
-        var timed = measured.Where(m => m.Mine && m.Lap.Kind == LapKind.Timed).Select(m => (m.Lap.Number, m.Metrics)).ToList();
+        // Laps go in by id: lap numbers can repeat.
+        var timed = measured.Where(m => m.Mine && m.Lap.Kind == LapKind.Timed).Select(m => (m.Lap.Id, m.Metrics)).ToList();
         var summaries = CornerSummaries.Of(corners, timed);
         var summary = new List<string> { string.Join(',', SummaryHeader) };
         foreach (var s in summaries)
         {
             var c = s.Corner;
             summary.Add(Row(c.Number, c.Direction, c.FromM, c.ToM, c.EntryM, c.ApexM, c.ExitM, c.MinSpeed, s.Laps,
-                s.BestStretchMs, s.BestLap is { } bl ? $"L{bl}" : null, s.MeanStretchMs, s.StretchSdMs, s.MeanBrakeM, s.BrakeSdM, s.MeanMinKmh, s.MinKmhSd));
+                s.BestStretchMs, s.BestLap is { } bl ? yours[bl] : null, s.MeanStretchMs, s.StretchSdMs, s.MeanBrakeM, s.BrakeSdM, s.MeanMinKmh, s.MinKmhSd));
         }
         summary.Add(Row("theoretical best", null, 0, input.TrackLength, null, null, null, null, timed.Count, CornerSummaries.TheoreticalBestMs(summaries)));
         return (rows, summary);

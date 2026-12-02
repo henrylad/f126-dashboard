@@ -59,4 +59,19 @@ public class DriverLabelsTests
         Assert.Equal("", DriverLabels.Code("42"));
         Assert.Equal("Car 9", new DriverLabels(new Dictionary<int, string>(), 0).NameOf(8));
     }
+
+    private static PitWall.Core.Laps.Lap Lap(int id, int number) => new()
+    {
+        Id = id, CarIdx = 0, Number = number, Kind = PitWall.Core.Laps.LapKind.Timed, TimeMs = 90_000,
+        Sectors = [null, null, null], Samples = [], Minis = [], Stats = new PitWall.Core.Laps.LapStats(),
+    };
+
+    [Fact]
+    public void Your_laps_with_a_repeated_number_get_a_letter()
+    {
+        // Qualifying: the game kept lap 2 through the garage, twice.
+        var labels = DriverLabels.YourLapLabels([Lap(1, 1), Lap(2, 2), Lap(3, 2), Lap(4, 2), Lap(5, 3)]);
+
+        Assert.Equal(["L1", "L2", "L2b", "L2c", "L3"], labels.OrderBy(l => l.Key).Select(l => l.Value));
+    }
 }

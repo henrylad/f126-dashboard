@@ -40,14 +40,16 @@ public static class FramesCsv
     /// For other drivers' laps: who drove each car, written in a leading driver column, and
     /// the lap labels the rest of the export uses ("ALO L5").
     /// </param>
-    public static IEnumerable<string> Lines(IEnumerable<(Lap Lap, IReadOnlyList<FrameSample> Frames)> laps, DriverLabels? drivers = null)
+    /// <param name="yours">Labels of your laps by lap id (see <see cref="DriverLabels.YourLapLabels"/>); "L{number}" without.</param>
+    public static IEnumerable<string> Lines(IEnumerable<(Lap Lap, IReadOnlyList<FrameSample> Frames)> laps, DriverLabels? drivers = null,
+        IReadOnlyDictionary<int, string>? yours = null)
     {
         yield return drivers is null ? string.Join(',', Header) : "driver," + string.Join(',', Header);
         var line = new StringBuilder(1024);
         foreach (var (lap, frames) in laps)
         {
             var driver = drivers?.NameOf(lap.CarIdx);
-            var label = drivers is null ? $"L{lap.Number}" : drivers.LapLabel(lap.CarIdx, lap.Number);
+            var label = drivers is null ? yours?.GetValueOrDefault(lap.Id) ?? $"L{lap.Number}" : drivers.LapLabel(lap.CarIdx, lap.Number);
             var prefix = (driver is null ? "" : Quote(driver) + ",") + $"{Quote(label)},{lap.Number},{Kind(lap.Kind)},";
             // Only your car sends extended motion; on other laps those columns stay empty rather than zero.
             var motion = frames.Any(f => f.SlipAngle != default || f.Slip != default);

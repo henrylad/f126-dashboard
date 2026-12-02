@@ -13,7 +13,7 @@ import { LineCompare } from './LineCompare.tsx';
 import { EnergyCompare } from './EnergyCompare.tsx';
 import { LapTable } from './LapTable.tsx';
 import { download } from '../../lib/csv.ts';
-import { driverLabels } from '../../lib/driverLabels.ts';
+import { driverLabels, yourLapLabels } from '../../lib/driverLabels.ts';
 import { fetchPreviousSessionExport, fetchSessionExport } from '../../lib/sessionExport.ts';
 
 const byTime = (a: Lap, b: Lap) => a.timeMs - b.timeMs;
@@ -115,7 +115,8 @@ export function LapAnalysis({ snap, store, previous }: { snap: Snapshot; store: 
   };
   // Labelled like the session export, so laps keep their names across the CSV files.
   const drivers = driverLabels(new Map(snap.cars.map((c) => [c.idx, c.name])), store.playerIdx, driverLaps.map((l) => l.carIdx));
-  const labelOf = (l: Lap) => (l.saved ? `${savedDate(l)} L${l.lap}` : drivers.lapLabel(l.carIdx, l.lap));
+  const yours = yourLapLabels(store.laps);
+  const labelOf = (l: Lap) => (l.saved ? `${savedDate(l)} L${l.lap}` : yours.get(l.id) ?? drivers.lapLabel(l.carIdx, l.lap));
 
   const select = (ids: number[], ref?: number, name: string | null = null) => {
     setTouched(true);

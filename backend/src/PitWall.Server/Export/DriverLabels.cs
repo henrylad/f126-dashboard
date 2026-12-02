@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using PitWall.Core.Laps;
 
 namespace PitWall.Server.Export;
 
@@ -44,6 +45,25 @@ public sealed class DriverLabels
         : string.Create(CultureInfo.InvariantCulture, $"{DriverLabel(carIdx)} L{lapNumber}");
 
     private string DriverLabel(int idx) => _labels.TryGetValue(idx, out var label) ? label : Code(FallbackName(idx));
+
+    /// <summary>
+    /// Labels of your laps by lap id: "L7", and when the game numbers a lap the same as an
+    /// earlier one (in qualifying it can keep the lap number through the garage), "L7b",
+    /// "L7c" and on, so no two laps share a label. Labelled in the order given (oldest
+    /// first), the same as yourLapLabels() in the dashboard.
+    /// </summary>
+    public static Dictionary<int, string> YourLapLabels(IEnumerable<Lap> laps)
+    {
+        var seen = new Dictionary<int, int>();
+        var labels = new Dictionary<int, string>();
+        foreach (var lap in laps)
+        {
+            var n = seen.GetValueOrDefault(lap.Number);
+            seen[lap.Number] = n + 1;
+            labels[lap.Id] = string.Create(CultureInfo.InvariantCulture, $"L{lap.Number}") + (n == 0 ? "" : ((char)('a' + Math.Min(n, 25))).ToString());
+        }
+        return labels;
+    }
 
     public static string FallbackName(int idx) => string.Create(CultureInfo.InvariantCulture, $"Car {idx + 1}");
 

@@ -76,7 +76,7 @@ public static class PitWallServiceCollectionExtensions
         // can be tens of megabytes, so it streams.
         group.MapGet("/frames.csv", async (HttpContext context, TelemetryHub hub, string? session) =>
         {
-            await WriteLinesAsync(context, FramesCsv.Lines(hub.Frames(session)));
+            await WriteLinesAsync(context, FramesCsv.Lines(hub.Frames(session), yours: hub.YourLapLabels(session)));
         });
         // Every other driver's fastest lap at the game's full rate, with a driver column.
         group.MapGet("/field_frames.csv", async (HttpContext context, TelemetryHub hub, string? session) =>

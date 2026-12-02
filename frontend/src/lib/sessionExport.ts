@@ -4,7 +4,7 @@ import type { CarHistory, ClassificationRow, LoggedEvent, PreviousSession, Sessi
 import type { Lap, LapWheelStats } from '../laps/lapMath.ts';
 import { LapView } from '../laps/lapView.ts';
 import { LAP_EXTRA_HEADER, SAMPLE_EXTRA_HEADER, lapExtra, sampleExtra, toCsv, type Cell } from './csv.ts';
-import { driverLabels } from './driverLabels.ts';
+import { driverLabels, yourLapLabels } from './driverLabels.ts';
 import { ACTUAL_TO_LABEL, SESSION_TYPES, WEATHER, team, trackName } from './meta.ts';
 import { zip, zipDeflated } from './zip.ts';
 import { fuelModel, pacedLaps, stintPace } from './pace.ts';
@@ -253,8 +253,9 @@ function sessionFiles(
   const driverOf = drivers.nameOf;
   const teamOf = (idx: number) => { const c = car(idx); return c && c.teamId >= 0 ? team(c.teamId).name : ''; };
 
+  const yours = yourLapLabels(store.laps);
   const laps: Owned[] = [
-    ...store.laps.map((lap) => ({ lap, group: 'yours' as const, driver: driverOf(lap.carIdx), team: teamOf(lap.carIdx), label: `L${lap.lap}` })),
+    ...store.laps.map((lap) => ({ lap, group: 'yours' as const, driver: driverOf(lap.carIdx), team: teamOf(lap.carIdx), label: yours.get(lap.id)! })),
     ...store.driverBests().map((lap) => ({ lap, group: 'driver best' as const, driver: driverOf(lap.carIdx), team: teamOf(lap.carIdx), label: drivers.lapLabel(lap.carIdx, lap.lap) })),
   ];
 
