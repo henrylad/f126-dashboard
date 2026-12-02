@@ -41,7 +41,7 @@ There are four kinds of export:
    g_lat, g_lon, ers_j, ers_mode, slip_front_pct, slip_rear_pct,
    position, gap_ahead_ms, ahead_m, ahead_s, x, y, z, overtake, aero_mode
    - "lap" is the lap's label, e.g. "L7", "26 Nov L3" (earlier session) or
-     "ALO L5" (another driver). In qualifying the game can repeat a lap number
+     "ALM L5" (another driver). In qualifying the game can repeat a lap number
      through the garage; the later laps are then "L2b", "L2c".
    - kind: timed = valid timed lap; invalid/out/in/pit/partial aren't comparable.
    - distance_m = position on the lap from the line, time_ms = lap time there.
@@ -249,7 +249,7 @@ Es gibt vier Arten von Exporten:
    g_lat, g_lon, ers_j, ers_mode, slip_front_pct, slip_rear_pct,
    position, gap_ahead_ms, ahead_m, ahead_s, x, y, z, overtake, aero_mode
    - "lap" ist die Bezeichnung der Runde, z. B. "L7", "26 Nov L3" (frühere
-     Session) oder "ALO L5" (anderer Fahrer). Im Qualifying kann das Spiel eine
+     Session) oder "ALM L5" (anderer Fahrer). Im Qualifying kann das Spiel eine
      Rundennummer über die Garage hinweg wiederholen; die späteren Runden heißen
      dann "L2b", "L2c".
    - kind: timed = gültige gezeitete Runde; invalid/out/in/pit/partial sind nicht

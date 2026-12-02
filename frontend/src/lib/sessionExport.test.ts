@@ -36,8 +36,8 @@ function fixture() {
     sessionUid: 's1', playerIdx: 0, playerBestLapId: 4, laps: [mine], driverBests: [theirs], outline: [], minis: [], lastMinis: [], current: [], savedLaps: [],
   });
   const cars = [
-    { idx: 0, name: 'VERSTAPPEN', teamId: 478, isPlayer: true, speedTrapKmh: 331.5, speedTrapLap: 4 },
-    { idx: 3, name: 'NORRIS', teamId: 484, isPlayer: false, speedTrapKmh: 334, speedTrapLap: 9 },
+    { idx: 0, name: 'VANCE', teamId: 478, isPlayer: true, speedTrapKmh: 331.5, speedTrapLap: 4 },
+    { idx: 3, name: 'NOVAK', teamId: 484, isPlayer: false, speedTrapKmh: 334, speedTrapLap: 9 },
   ] as CarRow[];
   const player = { idx: 0, setup, speedTrapKmh: 331.5, race: { position: 2, speedTrapLap: 4 }, tyreSets: null } as unknown as PlayerDetail;
   const snap = {
@@ -48,9 +48,9 @@ function fixture() {
   const field: SessionField = {
     sessionUid: 's1',
     history: [
-      { carIdx: 0, driver: 'VERSTAPPEN', teamId: 478, isPlayer: true, bestLap: 2, laps: [hl(1, 84_000), hl(2, 82_700), hl(3, 83_100)],
+      { carIdx: 0, driver: 'VANCE', teamId: 478, isPlayer: true, bestLap: 2, laps: [hl(1, 84_000), hl(2, 82_700), hl(3, 83_100)],
         stints: [{ endLap: 2, actualCompound: 17, visualCompound: 17 }, { endLap: null, actualCompound: 18, visualCompound: 18 }] },
-      { carIdx: 3, driver: 'NORRIS', teamId: 484, isPlayer: false, bestLap: 1, laps: [hl(1, 82_200), hl(2, 82_900, false)],
+      { carIdx: 3, driver: 'NOVAK', teamId: 484, isPlayer: false, bestLap: 1, laps: [hl(1, 82_200), hl(2, 82_900, false)],
         stints: [{ endLap: null, actualCompound: 16, visualCompound: 16 }] },
     ],
     conditions: [
@@ -70,16 +70,16 @@ function fixture() {
       { t: 2400, carIdx: 3, lap: 27, laneMs: 26_900, stationaryMs: 7_400, compoundBefore: 18, compoundAfter: 16, tyreAgeBefore: 13, servedPenalty: true },
     ],
     classification: [
-      { carIdx: 3, driver: 'NORRIS', teamId: 484, isPlayer: false, position: 1, laps: 30, grid: 2, points: 25, pitStops: 1, resultStatus: 3, resultReason: 2,
+      { carIdx: 3, driver: 'NOVAK', teamId: 484, isPlayer: false, position: 1, laps: 30, grid: 2, points: 25, pitStops: 1, resultStatus: 3, resultReason: 2,
         bestLapMs: 82_200, totalRaceTimeS: 2_501.25, penaltiesS: 5, penalties: 1,
         stints: [{ endLap: 14, actualCompound: 17, visualCompound: 17 }, { endLap: 30, actualCompound: 18, visualCompound: 18 }] },
-      { carIdx: 0, driver: 'VERSTAPPEN', teamId: 478, isPlayer: true, position: 2, laps: 30, grid: 1, points: 18, pitStops: 1, resultStatus: 3, resultReason: 2,
+      { carIdx: 0, driver: 'VANCE', teamId: 478, isPlayer: true, position: 2, laps: 30, grid: 1, points: 18, pitStops: 1, resultStatus: 3, resultReason: 2,
         bestLapMs: 82_700, totalRaceTimeS: 2_507.5, penaltiesS: 0, penalties: 0, stints: [] },
     ],
     events: [
-      { t: 412.5, code: 'PENA', text: 'Warning — VERSTAPPEN: Corner cutting gained time', vehicle: 0, other: null, place: { lap: 5, lapDistance: 1180.4 },
+      { t: 412.5, code: 'PENA', text: 'Warning — VANCE: Corner cutting gained time', vehicle: 0, other: null, place: { lap: 5, lapDistance: 1180.4 },
         playerPlace: { lap: 5, lapDistance: 1180.4 }, kind: 'Warning', reason: 'Corner cutting gained time', value: null, lap: 5, placesGained: 0, trackLimits: true },
-      { t: 430, code: 'OVTK', text: 'NORRIS passes VERSTAPPEN', vehicle: 3, other: 0, place: { lap: 5, lapDistance: 2010 },
+      { t: 430, code: 'OVTK', text: 'NOVAK passes VANCE', vehicle: 3, other: 0, place: { lap: 5, lapDistance: 2010 },
         playerPlace: { lap: 5, lapDistance: 2002 }, kind: null, reason: null, value: null, lap: null, placesGained: null, trackLimits: null },
       { t: 500, code: 'SCAR', text: 'Virtual Safety Car deployed', vehicle: null, other: null, place: { lap: 6, lapDistance: 300 },
         playerPlace: { lap: 6, lapDistance: 300 }, kind: 'Virtual Safety Car', reason: 'deployed', value: null, lap: null, placesGained: null, trackLimits: null },
@@ -108,13 +108,13 @@ describe('sessionExport', () => {
 
   it('writes the session facts and the current setup', () => {
     const facts = Object.fromEntries(rows(files['session.csv']).map((r) => [r.key, r.value]));
-    expect(facts).toMatchObject({ track: 'Madrid', session_type: 'Race', player: 'VERSTAPPEN', current_setup_brake_bias_pct: '55', your_laps: '1' });
+    expect(facts).toMatchObject({ track: 'Madrid', session_type: 'Race', player: 'VANCE', current_setup_brake_bias_pct: '55', your_laps: '1' });
   });
 
   it('writes one row per lap with minis, speed trap and that lap\'s setup', () => {
     const [mine, theirs] = rows(files['laps.csv']);
-    expect(mine).toMatchObject({ group: 'yours', driver: 'VERSTAPPEN', lap: 'L4', mini_1_ms: '3000', speed_trap_kmh: '331.5', setup_front_wing: '28', setup_tyre_pressure_fl_psi: '23.1' });
-    expect(theirs).toMatchObject({ group: 'driver best', driver: 'NORRIS', lap: 'NOR L9', setup_front_wing: '' });
+    expect(mine).toMatchObject({ group: 'yours', driver: 'VANCE', lap: 'L4', mini_1_ms: '3000', speed_trap_kmh: '331.5', setup_front_wing: '28', setup_tyre_pressure_fl_psi: '23.1' });
+    expect(theirs).toMatchObject({ group: 'driver best', driver: 'NOVAK', lap: 'NOV L9', setup_front_wing: '' });
   });
 
   it("names and labels other drivers' laps apart even when the game sent no names", () => {
@@ -125,7 +125,7 @@ describe('sessionExport', () => {
     const snap = { ...f.snap, cars: f.snap.cars.filter((c) => c.idx === 0) };
     const theirs = rows(unzip(sessionExport(snap, f.store, new Date(), f.field).data)['laps.csv']).filter((r) => r.group === 'driver best');
 
-    expect(theirs.map((r) => [r.driver, r.lap])).toEqual([['Car 6', 'Car 6 L6'], ['Car 8', 'Car 8 L6'], ['NORRIS', 'NOR L6']]);
+    expect(theirs.map((r) => [r.driver, r.lap])).toEqual([['Car 6', 'Car 6 L6'], ['Car 8', 'Car 8 L6'], ['NOVAK', 'NOV L6']]);
   });
 
   it('says how clean each lap was', () => {
@@ -169,17 +169,17 @@ describe('sessionExport', () => {
 
   it('lists the lift-and-coast stretches of your laps', () => {
     expect(rows(files['lift_and_coast.csv'])).toEqual([{
-      driver: 'VERSTAPPEN', lap: 'L4', lap_number: '4', kind: 'timed', lap_time_ms: '82700', from_m: '1210', to_m: '1262.5', length_m: '52.5', time_ms: '640',
+      driver: 'VANCE', lap: 'L4', lap_number: '4', kind: 'timed', lap_time_ms: '82700', from_m: '1210', to_m: '1262.5', length_m: '52.5', time_ms: '640',
       entry_kmh: '302', exit_kmh: '291', harvested_kj: '48', ends_on: 'brake',
     }, {
-      driver: 'NORRIS', lap: 'NOR L9', lap_number: '9', kind: 'timed', lap_time_ms: '82200', from_m: '1205', to_m: '1250', length_m: '45', time_ms: '560',
+      driver: 'NOVAK', lap: 'NOV L9', lap_number: '9', kind: 'timed', lap_time_ms: '82200', from_m: '1205', to_m: '1250', length_m: '45', time_ms: '560',
       entry_kmh: '305', exit_kmh: '294', harvested_kj: '40', ends_on: 'brake',
     }]);
   });
 
   it('lists the settings you changed and the flags you saw', () => {
     expect(rows(files['lap_changes.csv'])).toEqual([
-      { driver: 'VERSTAPPEN', lap: 'L4', lap_number: '4', kind: 'timed', lap_time_ms: '82700', distance_m: '1250', time_ms: '18000', what: 'brake bias', from: '56', to: '54' },
+      { driver: 'VANCE', lap: 'L4', lap_number: '4', kind: 'timed', lap_time_ms: '82700', distance_m: '1250', time_ms: '18000', what: 'brake bias', from: '56', to: '54' },
     ]);
   });
 
@@ -187,71 +187,71 @@ describe('sessionExport', () => {
     const { snap: s2, store: st2 } = fixture();
     st2.laps = st2.laps.map((l) => ({ ...l, coasts: [], ersActions: [] }));
     const out = unzip(sessionExport(s2, st2).data);
-    expect(rows(out['lift_and_coast.csv']).map((r) => r.driver)).toEqual(['NORRIS']);
+    expect(rows(out['lift_and_coast.csv']).map((r) => r.driver)).toEqual(['NOVAK']);
     expect(out['ers_actions.csv'].trim().split('\n')).toHaveLength(1);
   });
 
   it('lists where you switched Boost and overtake mode', () => {
     expect(rows(files['ers_actions.csv'])).toEqual([
-      { driver: 'VERSTAPPEN', lap: 'L4', lap_number: '4', kind: 'timed', lap_time_ms: '82700', distance_m: '4210.5', time_ms: '61250', action: 'overtake earned', battery_mj: '2.15' },
+      { driver: 'VANCE', lap: 'L4', lap_number: '4', kind: 'timed', lap_time_ms: '82700', distance_m: '4210.5', time_ms: '61250', action: 'overtake earned', battery_mj: '2.15' },
     ]);
   });
 
   it('writes every lap of every car with the tyres it was driven on', () => {
     const laps = rows(files['field_laps.csv']);
     expect(laps).toHaveLength(5);
-    expect(laps[1]).toMatchObject({ driver: 'VERSTAPPEN', team: 'Red Bull Racing', lap: '2', lap_time_ms: '82700', s3_ms: '25700', is_best: 'true', stint: '1', compound: 'medium', laps_on_set: '2' });
+    expect(laps[1]).toMatchObject({ driver: 'VANCE', team: 'Red Bull Racing', lap: '2', lap_time_ms: '82700', s3_ms: '25700', is_best: 'true', stint: '1', compound: 'medium', laps_on_set: '2' });
     expect(laps[2]).toMatchObject({ lap: '3', stint: '2', compound: 'hard', actual_compound: 'C3', laps_on_set: '1' });
-    expect(laps[4]).toMatchObject({ driver: 'NORRIS', lap: '2', valid: 'false', is_best: 'false', compound: 'soft' });
+    expect(laps[4]).toMatchObject({ driver: 'NOVAK', lap: '2', valid: 'false', is_best: 'false', compound: 'soft' });
   });
 
   it('marks clean laps and writes each stint\'s pace', () => {
     const laps = rows(files['field_laps.csv']);
     // Lap 1 is never race pace; your lap 2 is the in-lap and lap 3 the out-lap of your stop;
-    // NORRIS' lap 2 is invalid. Only NORRIS' lap 2 would otherwise count.
+    // NOVAK' lap 2 is invalid. Only NOVAK' lap 2 would otherwise count.
     expect(laps.map((r) => [r.driver, r.lap, r.clean])).toEqual([
-      ['VERSTAPPEN', '1', 'false'], ['VERSTAPPEN', '2', 'false'], ['VERSTAPPEN', '3', 'false'], ['NORRIS', '1', 'false'], ['NORRIS', '2', 'false'],
+      ['VANCE', '1', 'false'], ['VANCE', '2', 'false'], ['VANCE', '3', 'false'], ['NOVAK', '1', 'false'], ['NOVAK', '2', 'false'],
     ]);
     // Without two of your laps with a fuel load there is no fuel estimate.
     expect(laps[1].fuel_corrected_ms).toBe('');
     const pace = rows(files['stint_pace.csv']);
     expect(pace.map((r) => [r.driver, r.stint, r.compound, r.clean_laps, r.running])).toEqual([
-      ['VERSTAPPEN', '1', 'medium', '0', 'false'], ['VERSTAPPEN', '2', 'hard', '0', 'true'], ['NORRIS', '1', 'soft', '0', 'true'],
+      ['VANCE', '1', 'medium', '0', 'false'], ['VANCE', '2', 'hard', '0', 'true'], ['NOVAK', '1', 'soft', '0', 'true'],
     ]);
   });
 
   it('writes each car\'s strategy stint by stint', () => {
     expect(rows(files['tyre_stints.csv']).map((r) => [r.driver, r.stint, r.compound, r.start_lap, r.end_lap, r.laps, r.running])).toEqual([
-      ['VERSTAPPEN', '1', 'medium', '1', '2', '2', 'false'],
-      ['VERSTAPPEN', '2', 'hard', '3', '3', '1', 'true'],
-      ['NORRIS', '1', 'soft', '1', '2', '2', 'true'],
+      ['VANCE', '1', 'medium', '1', '2', '2', 'false'],
+      ['VANCE', '2', 'hard', '3', '3', '1', 'true'],
+      ['NOVAK', '1', 'soft', '1', '2', '2', 'true'],
     ]);
   });
 
   it('writes the final classification with each car\'s stints', () => {
     const [first, second] = rows(files['classification.csv'].replace('"M 1-14, H 15-30"', 'M 1-14; H 15-30'));
-    expect(first).toMatchObject({ position: '1', driver: 'NORRIS', positions_gained: '1', result: 'finished', race_time_s: '2501.25',
+    expect(first).toMatchObject({ position: '1', driver: 'NOVAK', positions_gained: '1', result: 'finished', race_time_s: '2501.25',
       race_time_with_penalties_s: '2506.25', stints: 'M 1-14; H 15-30' });
-    expect(second).toMatchObject({ driver: 'VERSTAPPEN', is_player: 'true', positions_gained: '-1', points: '18' });
+    expect(second).toMatchObject({ driver: 'VANCE', is_player: 'true', positions_gained: '-1', points: '18' });
   });
 
   it('writes every event with where it happened', () => {
     const [warning, overtake, vsc] = rows(files['events.csv'].replace(/"[^"]*"/g, (q) => q.replace(/,/g, ';')));
-    expect(warning).toMatchObject({ code: 'PENA', group: 'penalty', driver: 'VERSTAPPEN', lap: '5', lap_distance_m: '1180.4', kind: 'Warning', track_limits: 'true', penalty_lap: '5' });
-    expect(overtake).toMatchObject({ group: 'overtake', driver: 'NORRIS', other_driver: 'VERSTAPPEN', your_lap_distance_m: '2002', track_limits: '' });
+    expect(warning).toMatchObject({ code: 'PENA', group: 'penalty', driver: 'VANCE', lap: '5', lap_distance_m: '1180.4', kind: 'Warning', track_limits: 'true', penalty_lap: '5' });
+    expect(overtake).toMatchObject({ group: 'overtake', driver: 'NOVAK', other_driver: 'VANCE', your_lap_distance_m: '2002', track_limits: '' });
     expect(vsc).toMatchObject({ group: 'safety car', driver: '', kind: 'Virtual Safety Car', reason: 'deployed' });
   });
 
   it('writes every car\'s pit stops', () => {
     expect(rows(files['pit_stops.csv']).map((r) => [r.driver, r.team, r.stop, r.lap, r.pit_lane_ms, r.stationary_ms, r.compound_before, r.compound_after, r.served_penalty]))
       .toEqual([
-        ['NORRIS', 'McLaren', '1', '14', '21400', '2350', 'medium', 'hard', 'false'],
-        ['NORRIS', 'McLaren', '2', '27', '26900', '7400', 'hard', 'soft', 'true'],
+        ['NOVAK', 'McLaren', '1', '14', '21400', '2350', 'medium', 'hard', 'false'],
+        ['NOVAK', 'McLaren', '2', '27', '26900', '7400', 'hard', 'soft', 'true'],
       ]);
   });
 
   it('writes every car\'s damage as it happened', () => {
-    expect(rows(files['damage.csv'])).toEqual([{ session_time_s: '431.2', driver: 'VERSTAPPEN', team: 'Red Bull Racing', car_idx: '0', is_player: 'true',
+    expect(rows(files['damage.csv'])).toEqual([{ session_time_s: '431.2', driver: 'VANCE', team: 'Red Bull Racing', car_idx: '0', is_player: 'true',
       lap: '5', lap_distance_m: '2004.5', part: 'front left wing', from_pct: '0', to_pct: '35' }]);
   });
 
@@ -264,8 +264,8 @@ describe('sessionExport', () => {
 
   it('writes every car\'s tyre sets', () => {
     expect(rows(files['field_tyre_sets.csv']).map((r) => [r.driver, r.set, r.compound, r.wear_pct, r.laps_left, r.fitted])).toEqual([
-      ['NORRIS', '1', 'medium', '34', '9', 'true'],
-      ['NORRIS', '2', 'hard', '0', '30', 'false'],
+      ['NOVAK', '1', 'medium', '34', '9', 'true'],
+      ['NOVAK', '2', 'hard', '0', '30', 'false'],
     ]);
   });
 
@@ -282,7 +282,7 @@ describe('sessionExport', () => {
   });
 
   it('ranks the speed traps', () => {
-    expect(rows(files['speed_traps.csv']).map((r) => [r.rank, r.driver, r.lap])).toEqual([['1', 'NORRIS', '9'], ['2', 'VERSTAPPEN', '4']]);
+    expect(rows(files['speed_traps.csv']).map((r) => [r.rank, r.driver, r.lap])).toEqual([['1', 'NOVAK', '9'], ['2', 'VANCE', '4']]);
   });
 });
 
@@ -343,7 +343,7 @@ describe('fetchPreviousSessionExport', () => {
 
     expect(out!.name).toBe('pitwall-madrid-2026-11-27_10-00.zip');
     const files = unzip(out!.data);
-    expect(rows(files['laps.csv']).map((r) => r.lap)).toEqual(['L4', 'NOR L9']);
+    expect(rows(files['laps.csv']).map((r) => r.lap)).toEqual(['L4', 'NOV L9']);
     expect(files['frames.csv']).toBe('lap\nL4\n');
     expect(asked).toContain('/api/session/frames.csv?session=s1');
   });

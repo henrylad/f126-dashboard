@@ -220,7 +220,7 @@ How the lap tracker cuts the stream into laps (`Core/Laps/LapRules.cs`, `LapArch
   flashback (FLBK). A jump back along the lap drops the samples past the new position.
 - **Session end**: your lap in progress is kept, as `partial`.
 - **Labels**: your laps are `L<n>`, and a repeated number gets a letter (`L2b`). Other
-  drivers' laps are `<code> L<n>` (`ALO L5`). All files of an export use the same
+  drivers' laps are `<code> L<n>` (`ALM L5`). All files of an export use the same
   labels, so they join on driver and lap.
 - **Kept**:
   - every lap of yours (up to 150);

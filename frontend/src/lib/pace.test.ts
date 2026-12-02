@@ -17,7 +17,7 @@ function car(): CarHistory {
   const fuel = (n: number) => 1.6 * (n - 1) * FUEL_S_PER_KG * 1000;
   const time = (n: number) => n <= 5 ? 90_000 + 100 * n - fuel(n) : 91_000 + 50 * (n - 5) - fuel(n);
   return {
-    carIdx: 3, driver: 'NORRIS', teamId: 484, isPlayer: false, bestLap: 2,
+    carIdx: 3, driver: 'NOVAK', teamId: 484, isPlayer: false, bestLap: 2,
     laps: Array.from({ length: 10 }, (_, i) => {
       const n = i + 1;
       const t = n === 4 ? 99_000 : n === 5 ? 110_000 : n === 6 ? 112_000 : time(n);

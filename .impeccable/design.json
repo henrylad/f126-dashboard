@@ -597,7 +597,7 @@
       "kind": "custom",
       "refersTo": null,
       "description": "The answer sentence: words in Geist, figures in mono, gap coloured by state.",
-      "html": "<p class=\"ds-verdict\"><i class=\"sw\"></i> <b>L2</b> is <span class=\"lost\"><span class=\"m\">0.434</span> s slower</span> than <b>COL L2</b> <span class=\"d\">(ref)</span></p>",
+      "html": "<p class=\"ds-verdict\"><i class=\"sw\"></i> <b>L2</b> is <span class=\"lost\"><span class=\"m\">0.434</span> s slower</span> than <b>CAS L2</b> <span class=\"d\">(ref)</span></p>",
       "css": ".ds-verdict{margin:0;font-family:\"Geist Variable\",system-ui,sans-serif;font-size:20px;font-weight:500;letter-spacing:-.01em;line-height:1.35;color:#e6edf3;text-wrap:balance}.ds-verdict b{font-weight:600}.ds-verdict .sw{display:inline-block;width:10px;height:10px;border-radius:2px;background:#ffa657;vertical-align:2px}.ds-verdict .lost{color:#ff7b72;font-weight:600}.ds-verdict .m{font-family:\"Geist Mono Variable\",ui-monospace,monospace;font-size:22px;font-variant-numeric:tabular-nums}.ds-verdict .d{color:#808a96}"
     },
     {

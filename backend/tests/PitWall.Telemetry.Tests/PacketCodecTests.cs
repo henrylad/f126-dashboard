@@ -162,12 +162,12 @@ public class PacketCodecTests
     public void Decodes_participant_names()
     {
         var sent = new ParticipantsPacket { Header = Header(PacketId.Participants), NumActiveCars = 22 };
-        sent.Cars[0].Name = Utf8String32.From("VERSTAPPEN");
+        sent.Cars[0].Name = Utf8String32.From("VANCE");
         sent.Cars[0].TeamId = 478;
 
         var got = Assert.IsType<ParticipantsPacket>(PacketCodec.Decode(PacketCodec.Encode(sent)).Packet);
 
-        Assert.Equal("VERSTAPPEN", got.Cars[0].Name.ToString());
+        Assert.Equal("VANCE", got.Cars[0].Name.ToString());
         Assert.Equal(478, got.Cars[0].TeamId);
     }
 

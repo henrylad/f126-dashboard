@@ -48,13 +48,13 @@ public class FramesCsvTests
     {
         var frame = new FrameSample { D = 100, T = 1500, Speed = 250, TyreSurface = new(95, 95, 99, 99) };
 
-        var drivers = new DriverLabels(new Dictionary<int, string> { [0] = "NORRIS", [1] = "VERSTAPPEN" }, playerIdx: 1);
+        var drivers = new DriverLabels(new Dictionary<int, string> { [0] = "NOVAK", [1] = "VANCE" }, playerIdx: 1);
         var lines = FramesCsv.Lines([(Lap(5), [frame])], drivers).ToList();
 
         Assert.StartsWith("driver,lap,", lines[0]);
         var row = Row(lines[0], lines[1]);
         // Labelled like laps.csv and samples.csv, so the files join on the lap column.
-        Assert.Equal(("NORRIS", "NOR L5", "99"), (row["driver"], row["lap"], row["tyre_surface_fr_c"]));
+        Assert.Equal(("NOVAK", "NOV L5", "99"), (row["driver"], row["lap"], row["tyre_surface_fr_c"]));
         Assert.Equal(("", "", ""), (row["slip_rl_pct"], row["balance_deg"], row["ride_height_front_mm"]));
     }
 

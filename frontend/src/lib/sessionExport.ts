@@ -517,7 +517,7 @@ const README = `Pit Wall session export
 
 Everything the dashboard recorded in this session: your laps (every kind) and each
 other driver's fastest lap. Numbers use a dot as decimal separator. Files with one
-row per lap or event start with driver and lap (e.g. "L7" or "NOR L5"), the same in
+row per lap or event start with driver and lap (e.g. "L7" or "NOV L5"), the same in
 every file, so they join on those two columns. Where two drivers share a code, or the
 game sent no names ("Car 3"), the lap carries the full name instead ("Car 3 L5").
 

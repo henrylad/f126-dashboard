@@ -10,7 +10,7 @@ import {
   observeSize, type Channel, type Panel, type Range,
 } from '../../lib/chart.ts';
 
-/** A lap in the comparison, with its colour and a short label (e.g. "L5" or "VER L7"). */
+/** A lap in the comparison, with its colour and a short label (e.g. "L5" or "VAN L7"). */
 export interface Compared { lap: Lap; colour: string; label: string }
 
 type Mode = 'overlay' | 'difference';

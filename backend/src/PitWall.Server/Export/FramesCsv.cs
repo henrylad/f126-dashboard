@@ -38,7 +38,7 @@ public static class FramesCsv
     /// <summary>The header line, then one line per frame of each lap, in lap order.</summary>
     /// <param name="drivers">
     /// For other drivers' laps: who drove each car, written in a leading driver column, and
-    /// the lap labels the rest of the export uses ("ALO L5").
+    /// the lap labels the rest of the export uses ("ALM L5").
     /// </param>
     /// <param name="yours">Labels of your laps by lap id (see <see cref="DriverLabels.YourLapLabels"/>); "L{number}" without.</param>
     public static IEnumerable<string> Lines(IEnumerable<(Lap Lap, IReadOnlyList<FrameSample> Frames)> laps, DriverLabels? drivers = null,

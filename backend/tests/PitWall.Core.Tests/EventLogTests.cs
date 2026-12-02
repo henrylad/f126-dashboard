@@ -12,7 +12,7 @@ public class EventLogTests
     {
         var log = new EventLog();
         log.Add(321.5, new EventPacket { Code = EventCode.From(code), Details = EventDetails.From(details) }, playerIdx: 0,
-            i => i == 3 ? "NORRIS" : $"Car {i + 1}", i => Places.TryGetValue(i, out var p) ? p : null);
+            i => i == 3 ? "NOVAK" : $"Car {i + 1}", i => Places.TryGetValue(i, out var p) ? p : null);
         return Assert.Single(log.Events);
     }
 
@@ -36,7 +36,7 @@ public class EventLogTests
         var e = Log("OVTK", new Overtake { OvertakingVehicleIdx = 0, BeingOvertakenVehicleIdx = 3 });
 
         Assert.Equal((0, 3), (e.Vehicle!.Value, e.Other!.Value));
-        Assert.Equal("Car 1 passes NORRIS", e.Text);
+        Assert.Equal("Car 1 passes NOVAK", e.Text);
     }
 
     [Fact]

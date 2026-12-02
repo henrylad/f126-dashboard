@@ -7,7 +7,7 @@ import { code } from './format.ts';
 export interface DriverLabels {
   /** The driver of a car; "Car n" when the game never named it. */
   nameOf(idx: number): string;
-  /** "L7" for your laps, "ALO L5" for another driver's. */
+  /** "L7" for your laps, "ALM L5" for another driver's. */
   lapLabel(idx: number, lap: number): string;
 }
 

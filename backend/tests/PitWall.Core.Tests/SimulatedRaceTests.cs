@@ -30,7 +30,7 @@ public class SimulatedRaceTests
 
         Assert.Equal(22, snapshot.Cars.Count);
         Assert.Equal(Enumerable.Range(1, 22), snapshot.Cars.Select(c => c.Position));
-        Assert.Contains(snapshot.Cars, c => c.IsPlayer && c.Name == "VERSTAPPEN" && c.TeamId == 478);
+        Assert.Contains(snapshot.Cars, c => c.IsPlayer && c.Name == "VANCE" && c.TeamId == 478);
         Assert.NotNull(snapshot.Session);
         Assert.Equal(5470, snapshot.Session.TrackLength);
         Assert.NotEmpty(snapshot.Session.AeroZonesFull);
@@ -56,7 +56,7 @@ public class SimulatedRaceTests
 
         Assert.Equal(22, history.Count);
         var player = Assert.Single(history, h => h.IsPlayer);
-        Assert.Equal("VERSTAPPEN", player.Driver);
+        Assert.Equal("VANCE", player.Driver);
         Assert.True(player.Laps.Count >= 2);
         Assert.Equal(Enumerable.Range(1, player.Laps.Count), player.Laps.Select(l => l.Lap));
         Assert.All(player.Laps, l => Assert.Equal(l.TimeMs, l.S1Ms + l.S2Ms + l.S3Ms));

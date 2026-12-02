@@ -7,32 +7,32 @@ const of = (...names: string[]) => driverLabels(new Map(names.map((n, i) => [i, 
 
 describe('driverLabels', () => {
   it("labels other drivers' laps by their code and yours by lap alone", () => {
-    const d = of('VERSTAPPEN', 'ALONSO', 'NORRIS');
+    const d = of('VANCE', 'ALMEIDA', 'NOVAK');
     expect(d.lapLabel(0, 7)).toBe('L7');
-    expect(d.lapLabel(1, 5)).toBe('ALO L5');
-    expect(d.lapLabel(2, 12)).toBe('NOR L12');
-    expect(d.nameOf(1)).toBe('ALONSO');
+    expect(d.lapLabel(1, 5)).toBe('ALM L5');
+    expect(d.lapLabel(2, 12)).toBe('NOV L12');
+    expect(d.nameOf(1)).toBe('ALMEIDA');
   });
 
   it('uses the full name where codes clash', () => {
     // Without names from the game every car is "Car n", and every code is "CAR".
-    const d = of('VERSTAPPEN', 'Car 2', 'Car 3', 'HAMILTON', 'HAMANN');
+    const d = of('VANCE', 'Car 2', 'Car 3', 'MARLOWE', 'MARTENS');
     expect(d.lapLabel(1, 27)).toBe('Car 2 L27');
     expect(d.lapLabel(2, 27)).toBe('Car 3 L27');
-    expect(d.lapLabel(3, 4)).toBe('HAMILTON L4');
-    expect(d.lapLabel(4, 4)).toBe('HAMANN L4');
+    expect(d.lapLabel(3, 4)).toBe('MARLOWE L4');
+    expect(d.lapLabel(4, 4)).toBe('MARTENS L4');
   });
 
   it('adds the car number where names clash', () => {
-    const d = of('Player', 'Player', 'Player', 'NORRIS');
+    const d = of('Player', 'Player', 'Player', 'NOVAK');
     expect(d.lapLabel(1, 3)).toBe('Player #2 L3');
     expect(d.lapLabel(2, 3)).toBe('Player #3 L3');
-    expect(d.lapLabel(3, 3)).toBe('NOR L3');
+    expect(d.lapLabel(3, 3)).toBe('NOV L3');
   });
 
   it('gives cars known by no name labels of their own', () => {
-    const d = driverLabels(new Map([[0, 'VERSTAPPEN'], [3, 'NORRIS']]), 0, [5, 7, 3]);
-    expect([d.lapLabel(5, 6), d.lapLabel(7, 6), d.lapLabel(3, 6)]).toEqual(['Car 6 L6', 'Car 8 L6', 'NOR L6']);
+    const d = driverLabels(new Map([[0, 'VANCE'], [3, 'NOVAK']]), 0, [5, 7, 3]);
+    expect([d.lapLabel(5, 6), d.lapLabel(7, 6), d.lapLabel(3, 6)]).toEqual(['Car 6 L6', 'Car 8 L6', 'NOV L6']);
     expect(d.nameOf(5)).toBe('Car 6');
   });
 

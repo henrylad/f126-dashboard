@@ -20,14 +20,15 @@ public sealed class RaceSimulator
     private const sbyte TrackId = 42; // Madrid
     private const double ErsMaxJ = 4_000_000;
 
+    /// <summary>A made-up field: invented drivers and numbers on the game's 2026 team ids.</summary>
     private static readonly (string Name, ushort TeamId, byte Number)[] Grid =
     [
-        ("VERSTAPPEN", 478, 1), ("HADJAR", 478, 6), ("NORRIS", 484, 4), ("PIASTRI", 484, 81),
-        ("LECLERC", 477, 16), ("HAMILTON", 477, 44), ("RUSSELL", 476, 63), ("ANTONELLI", 476, 12),
-        ("ALONSO", 480, 14), ("STROLL", 480, 18), ("ALBON", 479, 23), ("SAINZ", 479, 55),
-        ("GASLY", 481, 10), ("COLAPINTO", 481, 43), ("LAWSON", 482, 30), ("LINDBLAD", 482, 41),
-        ("OCON", 483, 31), ("BEARMAN", 483, 87), ("HULKENBERG", 485, 27), ("BORTOLETO", 485, 5),
-        ("PEREZ", 486, 11), ("BOTTAS", 486, 77),
+        ("VANCE", 478, 2), ("HARGREAVES", 478, 9), ("NOVAK", 484, 8), ("PELLEGRINI", 484, 19),
+        ("LINDQVIST", 477, 21), ("MARLOWE", 477, 26), ("RENWICK", 476, 33), ("ADEYEMI", 476, 15),
+        ("ALMEIDA", 480, 24), ("STRAND", 480, 28), ("BECKETT", 479, 32), ("SORENSEN", 479, 36),
+        ("GRAVES", 481, 17), ("CASTELLI", 481, 39), ("LARSEN", 482, 42), ("LEDUC", 482, 46),
+        ("OKAFOR", 483, 48), ("BRANDT", 483, 52), ("HOFFMANN", 485, 57), ("BARANOV", 485, 64),
+        ("PRICE", 486, 70), ("KAPOOR", 486, 73),
     ];
 
     private sealed class SimCar(string name, ushort teamId, byte number, double pace, double grid)

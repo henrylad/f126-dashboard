@@ -82,12 +82,12 @@ public sealed class SessionChangeTests
         var rows = corners.Skip(1).Select(l => Row(corners[0], l)).ToList();
         Assert.NotEmpty(rows);
         // The reference lap is your fastest: it has no delta to itself.
-        Assert.Contains(rows, r => r["driver"] == "VERSTAPPEN" && r["lap"].StartsWith('L') && r["stretch_delta_ms"] == "0");
+        Assert.Contains(rows, r => r["driver"] == "VANCE" && r["lap"].StartsWith('L') && r["stretch_delta_ms"] == "0");
         // Other drivers' laps carry the labels field_frames.csv and the dashboard's files use.
         var (field, drivers) = hub.FieldFrames();
         var labels = field.Select(f => drivers.LapLabel(f.Lap.CarIdx, f.Lap.Number)).ToHashSet();
-        Assert.Contains(rows, r => r["driver"] != "VERSTAPPEN" && labels.Contains(r["lap"]) && r["lap"].StartsWith(DriverLabels.Code(r["driver"]) + " L", StringComparison.Ordinal));
-        Assert.All(rows.Where(r => r["driver"] != "VERSTAPPEN"), r => Assert.Contains(r["lap"], labels));
+        Assert.Contains(rows, r => r["driver"] != "VANCE" && labels.Contains(r["lap"]) && r["lap"].StartsWith(DriverLabels.Code(r["driver"]) + " L", StringComparison.Ordinal));
+        Assert.All(rows.Where(r => r["driver"] != "VANCE"), r => Assert.Contains(r["lap"], labels));
         Assert.Contains(rows, r => r["balance_apex_deg"] != "");
         var best = Row(summary[0], summary[^1]);
         Assert.Equal("theoretical best", best["corner"]);
