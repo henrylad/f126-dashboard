@@ -56,8 +56,20 @@ public sealed class LapTracker
     private readonly TrackOutline _outline = new();
     private readonly MiniSectorTimer _minis = new();
     private LapArchive _archive;
-    /// <summary>Your laps of the session before this one, kept for its export.</summary>
-    private (string Uid, LapArchive Archive, int PlayerIdx)? _previous;
+    /// <summary>
+    /// Your laps of sessions left before this one, most recent last, kept for their export
+    /// and resumed if the game comes back to one of them.
+    /// </summary>
+    private readonly List<(string Uid, LapArchive Archive, int PlayerIdx)> _left = [];
+
+    /// <summary>Sessions with laps kept besides the current one.</summary>
+    public const int SessionsKept = 3;
+
+    /// <summary>The session left most recently in which you drove laps.</summary>
+    private (string Uid, LapArchive Archive, int PlayerIdx)? _previous => _left.Count > 0 ? _left[^1] : null;
+
+    private (LapArchive Archive, int PlayerIdx)? Kept(string uid) =>
+        uid == SessionUid ? (_archive, PlayerIdx) : _left.FindLast(k => k.Uid == uid) is { Archive: not null } k ? (k.Archive, k.PlayerIdx) : null;
     private int _deltaPlayerIdx = -1;
     /// <summary>Set once cars arrive frame by frame; snapshots then record nothing.</summary>
     private bool _byFrame;
@@ -144,24 +156,18 @@ public sealed class LapTracker
     /// </summary>
     public (IReadOnlyList<(Lap Lap, IReadOnlyList<FrameSample>? Frames)> Mine, IReadOnlyList<(Lap Lap, IReadOnlyList<FrameSample>? Frames)> Field) LapsOf(string sessionUid)
     {
-        var (archive, playerIdx) = sessionUid == SessionUid ? (_archive, PlayerIdx)
-            : _previous is { } p && p.Uid == sessionUid ? (p.Archive, p.PlayerIdx)
-            : (null, -1);
-        if (archive is null) return ([], []);
+        if (Kept(sessionUid) is not var (archive, playerIdx)) return ([], []);
         return ([.. archive.Laps.Select(l => (l, archive.Detail(l.Id)))],
             [.. archive.Bests(exceptCarIdx: playerIdx).Select(l => (l, archive.Detail(l.Id)))]);
     }
 
     /// <summary>Other drivers' fastest laps with their full-rate frames, of this session or the previous one.</summary>
     public IReadOnlyList<(Lap Lap, IReadOnlyList<FrameSample> Frames)> FieldFramesOf(string sessionUid) =>
-        sessionUid == SessionUid ? _archive.BestFrames(exceptCarIdx: PlayerIdx)
-        : _previous is { } p && p.Uid == sessionUid ? p.Archive.BestFrames(exceptCarIdx: p.PlayerIdx)
-        : [];
+        Kept(sessionUid) is var (archive, playerIdx) ? archive.BestFrames(exceptCarIdx: playerIdx) : [];
 
     public IReadOnlyList<(Lap Lap, IReadOnlyList<FrameSample> Frames)> FramesOf(string sessionUid)
     {
-        var archive = sessionUid == SessionUid ? _archive : _previous is { } p && p.Uid == sessionUid ? p.Archive : null;
-        if (archive is null) return [];
+        if (Kept(sessionUid) is not var (archive, _)) return [];
         var result = new List<(Lap, IReadOnlyList<FrameSample>)>();
         foreach (var lap in archive.Laps)
             if (archive.Detail(lap.Id) is { } frames) result.Add((lap, frames));
@@ -227,13 +233,26 @@ public sealed class LapTracker
         _byFrame = false;
         _outline.Clear();
         _minis.Clear();
-        // A session you drove in stays available until the next such session replaces it.
+        // A session you drove in stays available for a while.
         if (_archive.Laps.Count > 0)
         {
             _archive.ReleaseCurrentLaps();
-            _previous = (SessionUid, _archive, playerIdx);
+            _left.Add((SessionUid, _archive, playerIdx));
+            if (_left.Count > SessionsKept) _left.RemoveAt(0);
         }
-        _archive = new LapArchive(_minis);
+        var back = _left.FindLastIndex(k => k.Uid == uid);
+        if (back >= 0)
+        {
+            // The game came back to a session it had left (A → B → A): carry on with its laps.
+            (_archive, PlayerIdx) = (_left[back].Archive, _left[back].PlayerIdx);
+            _left.RemoveAt(back);
+            // Where each car was is stale: their laps in progress start over, as partial.
+            _archive.RestartLapsInProgress();
+        }
+        else
+        {
+            _archive = new LapArchive(_minis);
+        }
         SessionUid = uid;
     }
 }

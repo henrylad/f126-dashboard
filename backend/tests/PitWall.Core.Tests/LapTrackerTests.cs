@@ -331,6 +331,27 @@ public class LapTrackerTests
         Assert.Equal("other", tracker.SessionUid);
     }
 
+    [Fact]
+    public void A_session_the_game_comes_back_to_carries_on_with_its_laps()
+    {
+        var tracker = new LapTracker();
+        Drive(tracker, [[50]], 2 * Len / 50 + 5);
+        var before = tracker.Laps.Select(l => l.Id).ToList();
+        Assert.NotEmpty(before);
+
+        // A detour to another session id (with laps of its own) and back.
+        tracker.Update(Frame("other", [new CarRow { Idx = 0, IsPlayer = true, Lap = 1, DriverStatus = 4 }]));
+        Assert.Empty(tracker.Laps);
+        Drive(tracker, [[50]], 2 * Len / 50 + 5);
+
+        Assert.Equal("u", tracker.SessionUid);
+        // The laps from before the detour are still there, followed by the new ones.
+        Assert.Equal(before, tracker.Laps.Take(before.Count).Select(l => l.Id));
+        Assert.True(tracker.Laps.Count > before.Count);
+        // The detour had no laps of its own, so there is nothing to keep of it.
+        Assert.Null(tracker.PreviousSessionUid);
+    }
+
     /// <summary>What the dashboard does with deltas (mirrors frontend/src/laps/lapView.ts).</summary>
     private sealed class ClientModel
     {
